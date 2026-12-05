@@ -13,6 +13,8 @@
 
 **[Examples](docs/examples.md)** · **[Configuration](docs/configuration.md)** · **[FAQ](docs/faq.md)** · **[Personas](personas.json)** · **[Contributing](CONTRIBUTING.md)**
 
+<sub>English · [Français](README.fr.md)</sub>
+
 </div>
 
 > **Status: in development.** mobile-app-monitor is built on

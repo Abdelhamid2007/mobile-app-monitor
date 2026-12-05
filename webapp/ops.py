@@ -453,8 +453,11 @@ class Ops:
 
     # Platform team
     def list_staff(self, req, user):
-        return {"users": self.db.all("SELECT id, email, name, role, created, last_login FROM users "
-                                     "WHERE org_id IS NULL ORDER BY role DESC, email")}
+        return {"users": self.db.all("SELECT id, email, name, role, created, last_login, password_login, "
+                                     "(SELECT COUNT(*) FROM passkeys p WHERE p.user_id=users.id) AS passkeys, "
+                                     "(SELECT COUNT(*) FROM client_certs c WHERE c.user_id=users.id AND c.revoked IS NULL "
+                                     "AND c.not_after > strftime('%s','now')) AS certs "
+                                     "FROM users WHERE org_id IS NULL ORDER BY role DESC, email")}
 
     def add_staff(self, req, user):
         body = req.json()

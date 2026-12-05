@@ -16,6 +16,8 @@ const LABELS: Record<string, string> = {
   "run.cancel": "Campagne arrêtée", "run.rerun": "Campagne relancée", "run.assign": "Campagne partagée avec un client",
   "schedule.create": "Campagne programmée", "schedule.update": "Programmation modifiée", "schedule.delete": "Programmation supprimée",
   "staff.add": "Membre plateforme ajouté", "staff.remove": "Membre plateforme retiré",
+  "login.passkey": "Connexion par clé d'accès", "passkey.add": "Clé d'accès ajoutée", "passkey.remove": "Clé d'accès supprimée",
+  "security.password_login": "Connexion par mot de passe (oui/non)", "cert.create": "Certificat client créé", "cert.revoke": "Certificat client révoqué",
 };
 
 export default function AdminAudit() {

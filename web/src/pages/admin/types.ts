@@ -7,4 +7,4 @@ export interface Overview {
   system: { db_bytes: number; time: number; channels: { email: boolean; whatsapp: boolean; github: boolean } };
 }
 export interface Org { id: number; name: string; slug: string; plan: string; active: number; created: number; status_page_public: number;
-  users: { id: number; email: string; name: string; role: string; last_login: number | null }[] }
+  users: { id: number; email: string; name: string; role: string; last_login: number | null; passkeys?: number; password_login?: number }[] }

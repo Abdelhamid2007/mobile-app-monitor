@@ -39,6 +39,7 @@ class Client:
 
     def __init__(self, app, ip="10.0.0.1"):
         self.app, self.ip, self.cookie, self.csrf = app, ip, "", ""
+        self.headers = {}   # extra WSGI environ entries, e.g. {"HTTP_X_CLIENT_CERT": ...}
 
     def call(self, method, path, body=None, csrf=True):
         path, _, query = path.partition("?")
@@ -47,6 +48,7 @@ class Client:
                    "CONTENT_LENGTH": str(len(raw)), "wsgi.input": io.BytesIO(raw), "HTTP_COOKIE": self.cookie}
         if csrf and self.csrf:
             environ["HTTP_X_CSRF_TOKEN"] = self.csrf
+        environ.update(self.headers)
         out = {}
 
         def start(status, headers):

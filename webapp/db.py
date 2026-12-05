@@ -97,8 +97,39 @@ CREATE TABLE IF NOT EXISTS schedules (
   created_by INTEGER,
   created REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS passkeys (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  credential_id TEXT NOT NULL UNIQUE,
+  public_key TEXT NOT NULL,
+  alg INTEGER NOT NULL,
+  sign_count INTEGER NOT NULL DEFAULT 0,
+  name TEXT NOT NULL DEFAULT '',
+  transports TEXT NOT NULL DEFAULT '[]',
+  created REAL NOT NULL,
+  last_used REAL
+);
+CREATE TABLE IF NOT EXISTS challenges (
+  challenge TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  user_id INTEGER,
+  expires REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS client_certs (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  fingerprint TEXT NOT NULL UNIQUE,
+  serial TEXT NOT NULL DEFAULT '',
+  subject TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT '',
+  not_after REAL,
+  created REAL NOT NULL,
+  created_by INTEGER,
+  revoked REAL
+);
 """
-MIGRATIONS = ["ALTER TABLE test_runs ADD COLUMN schedule_id INTEGER"]
+MIGRATIONS = ["ALTER TABLE test_runs ADD COLUMN schedule_id INTEGER",
+              "ALTER TABLE users ADD COLUMN password_login INTEGER NOT NULL DEFAULT 1"]
 
 # Limits of each plan (SaaS plan, Subscription section): monitors, journeys, shortest interval
 PLANS = {

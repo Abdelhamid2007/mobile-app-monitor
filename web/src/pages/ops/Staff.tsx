@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { CertsCard, SignInBadges } from "../../components/security";
 import { Button, Card, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner } from "../../components/ui";
 import { api, type Member } from "../../lib/api";
 import { ago } from "../../lib/format";
@@ -27,13 +28,14 @@ export default function Staff() {
       <ErrorBox error={q.error || remove.error} />
       <div className="grid gap-6 lg:grid-cols-5">
         <Card padded={false} className="lg:col-span-3 self-start">{q.isLoading ? <Spinner /> : <ul className="divide-y divide-zinc-100 text-sm">{q.data?.users.map((u) => (
-          <li key={u.id} className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><div className="truncate font-medium text-zinc-900">{u.email}</div><div className="text-xs text-zinc-500">{u.name || "—"} · connecté {ago(u.last_login)}</div></div>
+          <li key={u.id} className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><div className="truncate font-medium text-zinc-900">{u.email}</div><div className="text-xs text-zinc-500">{u.name || "—"} · connecté {ago(u.last_login)}</div><div className="mt-1"><SignInBadges u={u} /></div></div>
             <span className="text-zinc-600">{ROLES.find((r) => r.role === u.role)?.label}</span>
             {u.id !== me?.id && <Button size="sm" variant="ghost" aria-label={`Supprimer ${u.email}`} onClick={() => remove.mutate(u.id)}><Trash2 className="size-4" /></Button>}</li>))}</ul>}</Card>
         <Card title="Qui peut faire quoi" className="lg:col-span-2">
           <dl className="space-y-3 text-sm">{ROLES.map((r) => <div key={r.role}><dt className="font-medium text-zinc-900">{r.label}</dt><dd className="text-zinc-600">{r.can}</dd></div>)}</dl>
         </Card>
       </div>
+      {q.data && <div className="mt-6"><CertsCard members={q.data.users} /></div>}
       <Modal open={!!f} title="Ajouter à l'équipe plateforme" onClose={() => setF(null)}>
         {f && <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
           <Field label="E-mail"><Input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>

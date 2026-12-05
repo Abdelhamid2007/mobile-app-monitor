@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, ExternalLink, KeyRound, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button, Card, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner } from "../../components/ui";
+import { SignInBadges } from "../../components/security";
 import { api, setCurrentOrg, type Plan } from "../../lib/api";
 import { ago, dateTime, mad } from "../../lib/format";
 import type { Org } from "./types";
@@ -42,7 +43,7 @@ export default function AdminClients() {
           </div>
           <h3 className="mt-5 text-xs font-medium uppercase tracking-wide text-zinc-500">Utilisateurs</h3>
           <ul className="mt-2 divide-y divide-zinc-100 text-sm">{o.users.map((u) => (
-            <li key={u.id} className="flex items-center gap-3 py-2"><span className="min-w-0 flex-1 truncate">{u.email}</span>
+            <li key={u.id} className="flex items-center gap-3 py-2"><span className="min-w-0 flex-1 truncate">{u.email}</span><SignInBadges u={u} />
               <span className="text-zinc-500">{u.role === "admin" ? "Admin" : "Lecture"}</span><span className="hidden w-28 text-right text-zinc-500 sm:block">{ago(u.last_login)}</span>
               <Button size="sm" variant="ghost" aria-label={`Nouveau mot de passe pour ${u.email}`} onClick={() => setReset({ id: u.id, email: u.email })}><KeyRound className="size-4" /></Button></li>))}</ul>
           <div className="mt-4 flex justify-end gap-2">

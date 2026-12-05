@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Button, Card, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner } from "../components/ui";
+import { SignInBadges } from "../components/security";
 import { scoped, type Member } from "../lib/api";
 import { ago } from "../lib/format";
 import { useSession } from "../lib/session";
@@ -27,6 +28,7 @@ export default function Team() {
           <li key={u.id} className="flex items-center gap-4 px-5 py-3">
             <div className="flex size-9 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800">{(u.name || u.email)[0].toUpperCase()}</div>
             <div className="min-w-0 flex-1"><div className="truncate font-medium">{u.name || u.email}</div><div className="truncate text-sm text-zinc-500">{u.email}</div></div>
+            <span className="hidden md:block"><SignInBadges u={u} /></span>
             <span className="text-sm text-zinc-600">{ROLE[u.role]}</span>
             <span className="hidden w-32 text-right text-sm text-zinc-500 sm:block">{ago(u.last_login)}</span>
             {canEdit && u.id !== me?.id && <Button size="sm" variant="ghost" aria-label={`Retirer ${u.email}`} onClick={() => del.mutate(u.id)}><Trash2 className="size-4" /></Button>}

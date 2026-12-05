@@ -1,7 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { CertsCard, PasskeysCard } from "../components/security";
 import { Button, Card, ErrorBox, Field, Input, PageHeader } from "../components/ui";
-import { api } from "../lib/api";
+import { api, isStaff } from "../lib/api";
 import { useSession } from "../lib/session";
 
 export default function Account() {
@@ -9,8 +10,10 @@ export default function Account() {
   const [current, setCurrent] = useState(""); const [next, setNext] = useState("");
   const save = useMutation({ mutationFn: () => api("/api/me/password", { method: "POST", body: { current, new: next } }), onSuccess: () => { setCurrent(""); setNext(""); } });
   return (
-    <div className="max-w-lg">
+    <div className="max-w-3xl space-y-6">
       <PageHeader title="Mon compte" subtitle={me?.email} />
+      <PasskeysCard />
+      {isStaff(me?.role) && <CertsCard />}
       <Card title="Changer de mot de passe">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
           <Field label="Mot de passe actuel"><Input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>

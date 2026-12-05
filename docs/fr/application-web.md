@@ -30,8 +30,9 @@ docker compose up -d
 docker compose exec app python3 -m webapp init --db /data/app.db --email moi@exemple.ma
 ```
 
-L'application écoute sur le port 8000. Mets devant un proxy HTTPS (Caddy, Nginx ou Traefik) avec
-ton nom de domaine. Toutes les données sont dans `data/app.db` : sauvegarde ce fichier.
+L'application écoute sur le port 8000 de la machine seulement (`127.0.0.1`). Mets devant un proxy
+HTTPS (Caddy, Nginx ou Traefik) avec ton nom de domaine : voir « Connexion sans mot de passe »
+pour sa configuration. Toutes les données sont dans `data/app.db` : sauvegarde ce fichier.
 
 ## Rôles et droits
 
@@ -118,6 +119,121 @@ client, avec les mêmes écrans que lui.
 
 Les limites sont dans `webapp/db.py` (`PLANS`) : modifie-les à ton goût.
 
+## Connexion sans mot de passe : clés d'accès et certificats
+
+Deux protections, pour deux publics.
+
+**Clés d'accès (passkeys), pour tout le monde.** Clients, exploitants et propriétaires ajoutent une
+clé d'accès dans « Mon compte ». Le téléphone, l'ordinateur ou une clé USB de sécurité crée une paire
+de clés : la clé privée ne quitte jamais l'appareil et se débloque avec l'empreinte, le visage ou le
+code ; le serveur ne garde que la clé publique. Elle ne fonctionne que sur ton nom de domaine, donc un
+faux site ne peut rien en tirer. C'est le même principe qu'un certificat client, sans fichier à
+installer ni à renouveler. Ensuite :
+
+- « Se connecter avec une clé d'accès » sur la page de connexion, sans saisir d'e-mail ;
+- chacun peut désactiver la connexion par mot de passe une fois sa clé en place ;
+- s'il perd toutes ses clés, un propriétaire lui donne un nouveau mot de passe (« Clients » ou
+  « Équipe plateforme »), ce qui réactive la connexion par mot de passe.
+
+Les clés d'accès demandent HTTPS (ou `localhost` pour les essais) et une adresse stable : renseigne
+`WEBAPP_ORIGIN`. Changer de nom de domaine rend les clés existantes inutilisables.
+
+**Certificats clients (mTLS), pour l'équipe plateforme.** Un propriétaire ou un exploitant n'entre
+alors qu'avec un certificat installé dans son navigateur, *en plus* du mot de passe ou de la clé
+d'accès. Les clients ne sont pas concernés : leur demander d'installer un certificat compliquerait
+tout pour un gain faible face aux clés d'accès.
+
+La plateforme a sa propre autorité de certification (`data/pki/`, créée au premier usage). Dans
+« Mon compte » (pour soi) ou « Équipe plateforme » (le propriétaire, pour chacun), « Nouveau
+certificat » propose :
+
+- **Générer un fichier .p12** protégé par un mot de passe : à télécharger tout de suite (il n'est pas
+  conservé), puis à ouvrir sur l'appareil ;
+- **Signer ma demande (CSR)** : la clé privée reste sur ton poste, la plateforme ne la voit jamais.
+
+« Révoquer » coupe l'accès immédiatement. Chaque création et révocation est dans le journal.
+
+### Mise en place, dans cet ordre
+
+1. Crée un certificat pour chaque membre de l'équipe et installe-le. Pour le premier, ou pour revenir
+   après avoir perdu le tien, en ligne de commande sur le serveur :
+   ```bash
+   docker compose exec app python3 -m webapp cert --db /data/app.db --email moi@exemple.ma --out /data/moi.p12
+   ```
+2. Configure le proxy avec **deux adresses** : une pour les clients (sans certificat) et une pour
+   l'équipe (certificat demandé), qui transmet le certificat dans l'en-tête `X-Client-Cert`. L'adresse
+   des clients doit **vider** cet en-tête, et l'application ne doit être joignable que par le proxy :
+   sinon n'importe qui pourrait l'envoyer lui-même.
+3. Ouvre l'adresse de l'équipe : dans « Mon compte », la carte des certificats doit dire « Ton
+   navigateur présente un certificat reconnu ».
+4. Ajoute `WEBAPP_MTLS=staff` dans `.env` et redémarre. Un membre de l'équipe sans certificat valide
+   reçoit alors une erreur 403, même avec le bon mot de passe.
+
+Les clés d'accès sont liées à un nom de domaine : avec deux adresses, l'équipe crée ses clés sur
+l'adresse de l'équipe et `WEBAPP_ORIGIN` reste vide, l'application prenant alors l'adresse de chaque
+requête.
+
+**Caddy** (`Caddyfile`, Caddy 2.8 ou plus) :
+
+```caddy
+monitor.exemple.ma {
+	reverse_proxy 127.0.0.1:8000 {
+		header_up -X-Client-Cert
+	}
+}
+
+equipe.monitor.exemple.ma {
+	tls {
+		client_auth {
+			mode require_and_verify
+			trust_pool file /srv/monitor/data/pki/ca.pem
+		}
+	}
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Client-Cert {http.request.tls.client.certificate_der_base64}
+	}
+}
+```
+
+**Nginx** :
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name monitor.exemple.ma;
+    # ssl_certificate ... (ton certificat HTTPS habituel)
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Client-Cert "";
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name equipe.monitor.exemple.ma;
+    # ssl_certificate ... (ton certificat HTTPS habituel)
+    ssl_client_certificate /srv/monitor/data/pki/ca.pem;
+    ssl_verify_client on;
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Client-Cert $ssl_client_escaped_cert;
+    }
+}
+```
+
+L'application accepte dans l'en-tête un certificat PEM (brut ou encodé pour une URL), un DER en
+base64 ou une empreinte SHA-256 en hexadécimal : Traefik et les autres proxys conviennent aussi. Le
+proxy vérifie la chaîne ; l'application vérifie que le certificat appartient bien à la personne
+connectée, qu'il n'est ni révoqué ni expiré.
+
+**Sur Android et iPhone**, un certificat client s'installe dans les réglages (Sécurité › Chiffrement
+et identifiants sur Android ; profil sur iPhone) et Chrome ou Safari le proposent ensuite ; c'est
+moins fluide que sur ordinateur, ce qui est une raison de plus de le réserver à l'équipe.
+
 ## Variables d'environnement
 
 | Variable | Rôle |
@@ -128,11 +244,19 @@ Les limites sont dans `webapp/db.py` (`PLANS`) : modifie-les à ton goût.
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | Alertes WhatsApp (API Cloud de Meta) |
 | `GITHUB_TOKEN`, `GITHUB_REPO` | Tests IA : un jeton à granularité fine avec « Actions : lecture et écriture » sur le dépôt |
 | `RESULTS_PRIVATE_KEY` | Chemin de la clé privée créée par `setup.sh` (`~/.mobile-agent-testers/<owner>_<dépôt>.pem`). Sans elle, les écrans et rapports chiffrés ne peuvent pas être lus. Avec Docker, mets-la dans `data/` et indique `/data/<nom>.pem` |
+| `WEBAPP_ORIGIN` | Adresse publique, par exemple `https://monitor.exemple.ma`. Les clés d'accès sont liées à ce nom de domaine |
+| `WEBAPP_MTLS` | `staff` : propriétaires et exploitants doivent présenter un certificat client valide |
+| `WEBAPP_MTLS_HEADER` | En-tête où le proxy transmet le certificat (défaut `X-Client-Cert`) |
+| `WEBAPP_CERT_PASSWORD` | Mot de passe du `.p12` pour `python -m webapp cert`, sinon il est demandé |
 | `JOURNEY_BROWSER` | Chemin d'un Chromium ou Chrome pour les scénarios, si ce n'est pas celui de Playwright |
 
 ## Sécurité
 
 - Mots de passe hachés avec scrypt, 10 caractères minimum ; 8 essais ratés bloquent 15 minutes.
+- Clés d'accès (WebAuthn) : défi à usage unique valable 5 minutes, origine et domaine vérifiés,
+  compteur de signatures qui ne doit jamais reculer (signe d'une clé copiée).
+- Certificats clients pour l'équipe plateforme (`WEBAPP_MTLS=staff`), vérifiés à la connexion et à
+  chaque requête ; la révocation est immédiate.
 - Session dans un cookie `HttpOnly`, `SameSite=Strict`, `Secure` ; jeton anti-CSRF sur chaque modification.
 - Chaque requête est limitée à l'entreprise de l'utilisateur ; seul le propriétaire voit les autres.
 - En-têtes de sécurité : Content-Security-Policy, X-Frame-Options, nosniff.

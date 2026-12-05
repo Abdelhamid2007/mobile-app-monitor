@@ -16,7 +16,7 @@ from monitor import journey as journeys
 from monitor import report
 from monitor.store import Store
 
-from . import auth, ops
+from . import auth, ops, security
 from .errors import HTTPError, number, text  # noqa: F401  (text and number are used by the handlers)
 from . import db as dbm
 
@@ -67,7 +67,7 @@ class Request:
         return self.environ.get("REMOTE_ADDR", "?")
 
 
-class App(ops.Ops):
+class App(ops.Ops, security.Security):
     def __init__(self, db_path, scheduler=None, env=None, secure_cookies=None):
         self.db = dbm.DB(db_path)
         self.db_path = db_path
@@ -111,6 +111,7 @@ class App(ops.Ops):
         R("POST", r"/api/admin/tests", self.admin_start_test, staff=True)
         R("GET", r"/status/([a-z0-9-]+)", self.public_status, public=True, raw=True)
         self.ops_routes(R)
+        self.security_routes(R)
 
     # Plumbing
     def route(self, method, pattern, handler, public=False, admin=False, owner=False, raw=False, staff=False):
@@ -159,6 +160,7 @@ class App(ops.Ops):
                     raise HTTPError(401, "Connecte-toi pour continuer.")
                 if req.method != "GET" and req.header("X-CSRF-Token") != user["csrf"]:
                     raise HTTPError(403, "Jeton de sécurité invalide : recharge la page.")
+                self.check_client_cert(req, user)
                 if owner and user["role"] != "owner":
                     raise HTTPError(403, "Réservé au propriétaire de la plateforme.")
                 if staff and user["role"] not in dbm.STAFF:
@@ -218,13 +220,19 @@ class App(ops.Ops):
         if not user or not auth.verify_password(str(body.get("password", "")), user["password"]):
             self.throttle.fail(key)
             raise HTTPError(401, "E-mail ou mot de passe incorrect.")
+        if not user["password_login"]:
+            raise HTTPError(403, "Ce compte se connecte uniquement par clé d'accès.")
+        self.throttle.clear(key)
+        return self.start_session(req, user, "login")
+
+    def start_session(self, req, user, action):
         if user["org_id"]:
             org = self.db.org(user["org_id"])
             if not org or not org["active"]:
                 raise HTTPError(403, "Ce compte client est suspendu. Contacte ton fournisseur.")
-        self.throttle.clear(key)
+        self.check_client_cert(req, user)
         token, csrf = auth.new_session(self.db, user["id"])
-        self.db.audit(user["id"], user["org_id"], "login")
+        self.db.audit(user["id"], user["org_id"], action)
         cookie = f"{auth.COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={auth.SESSION_DAYS * DAY}"
         if self.secure:
             cookie += "; Secure"
@@ -237,6 +245,8 @@ class App(ops.Ops):
     def me(self, req, user):
         org = self.db.org(user["org_id"]) if user["org_id"] else None
         return {"id": user["id"], "email": user["email"], "name": user["name"], "role": user["role"], "csrf": user["csrf"],
+                "password_login": bool(user["password_login"]),
+                "passkeys": self.db.one("SELECT COUNT(*) AS n FROM passkeys WHERE user_id=?", (user["id"],))["n"],
                 "org": org and {"id": org["id"], "name": org["name"], "slug": org["slug"], "plan": org["plan"]}}
 
     def change_password(self, req, user):
@@ -450,7 +460,7 @@ class App(ops.Ops):
 
     def list_team(self, req, user):
         org = self.scope(req, user)
-        return {"users": self.db.all("SELECT id, email, name, role, created, last_login FROM users WHERE org_id=? "
+        return {"users": self.db.all("SELECT id, email, name, role, created, last_login, (SELECT COUNT(*) FROM passkeys p WHERE p.user_id=users.id) AS passkeys, password_login FROM users WHERE org_id=? "
                                      "ORDER BY email", (org["id"],))}
 
     def add_member(self, req, user):
@@ -549,7 +559,7 @@ class App(ops.Ops):
     def admin_orgs(self, req, user):
         orgs = self.db.all("SELECT * FROM orgs ORDER BY name COLLATE NOCASE")
         for o in orgs:
-            o["users"] = self.db.all("SELECT id, email, name, role, last_login FROM users WHERE org_id=? ORDER BY email", (o["id"],))
+            o["users"] = self.db.all("SELECT id, email, name, role, last_login, (SELECT COUNT(*) FROM passkeys p WHERE p.user_id=users.id) AS passkeys, password_login FROM users WHERE org_id=? ORDER BY email", (o["id"],))
             o["email_to"], o["whatsapp_to"] = json.loads(o["email_to"]), json.loads(o["whatsapp_to"])
         return {"orgs": orgs}
 
@@ -610,7 +620,7 @@ class App(ops.Ops):
         target = self.db.one("SELECT * FROM users WHERE id=?", (int(user_id),))
         if not target:
             raise HTTPError(404, "Utilisateur introuvable.")
-        self.db.run("UPDATE users SET password=? WHERE id=?", (auth.hash_password(password), target["id"]))
+        self.db.run("UPDATE users SET password=?, password_login=1 WHERE id=?", (auth.hash_password(password), target["id"]))
         self.db.run("DELETE FROM sessions WHERE user_id=?", (target["id"],))
         self.db.audit(user["id"], target["org_id"], "user.reset_password", target["email"])
         return {"ok": True}

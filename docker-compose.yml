@@ -9,7 +9,7 @@ services:
     restart: unless-stopped
     entrypoint: ["python3", "-m", "webapp"]
     command: ["serve", "--db", "/data/app.db", "--host", "0.0.0.0", "--port", "8000"]
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]   # reachable only by the HTTPS proxy on this machine
     env_file:
       - path: .env
         required: false

@@ -2,6 +2,9 @@
 
     python -m webapp init --db data/app.db --email moi@exemple.ma     # creates the owner account
     python -m webapp serve --db data/app.db --port 8000                # serves the app and runs checks
+    python -m webapp cert --db data/app.db --email moi@exemple.ma --out moi.p12
+                                         # client certificate for the platform team (before WEBAPP_MTLS=staff,
+                                         # or to get back in after losing yours)
 """
 import argparse
 import getpass
@@ -11,7 +14,7 @@ import time
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
-from . import auth
+from . import auth, certs
 from . import db as dbm
 from .scheduler import Scheduler
 from .server import App
@@ -43,6 +46,29 @@ def init(args):
         print(f"Compte propriétaire créé : {args.email}")
 
 
+def cert(args):
+    db = dbm.DB(args.db)
+    user = db.one("SELECT * FROM users WHERE email=? AND org_id IS NULL", (args.email,))
+    if not user or user["role"] not in dbm.STAFF:
+        sys.exit(f"Aucun membre de l'équipe plateforme avec l'adresse {args.email}.")
+    password = args.password or os.environ.get("WEBAPP_CERT_PASSWORD") or getpass.getpass("Mot de passe du fichier .p12 (8 caractères minimum) : ")
+    pki = os.path.join(os.path.dirname(os.path.abspath(args.db)), "pki")
+    try:
+        cert_pem, p12 = certs.generate(pki, user["email"], password, args.days)
+    except certs.CertError as e:
+        sys.exit(f"Certificat impossible : {e}")
+    info, fp = certs.describe(cert_pem), certs.fingerprint(cert_pem)
+    db.run("INSERT INTO client_certs (user_id, fingerprint, serial, subject, name, not_after, created, created_by) "
+           "VALUES (?,?,?,?,?,?,?,?)", (user["id"], fp, info["serial"], info["subject"], args.name, info["not_after"],
+                                        time.time(), user["id"]))
+    db.audit(user["id"], None, "cert.create", f"{user['email']} {fp[:16]} (ligne de commande)")
+    fd = os.open(args.out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(p12)
+    print(f"Certificat écrit dans {args.out} (empreinte SHA-256 {fp}).")
+    print(f"Autorité à donner au proxy : {os.path.join(pki, 'ca.pem')}")
+
+
 def serve(args):
     os.makedirs(os.path.dirname(os.path.abspath(args.db)), exist_ok=True)
     scheduler = None
@@ -69,6 +95,13 @@ def main(argv=None):
     i.add_argument("--email", required=True)
     i.add_argument("--name", default="")
     i.add_argument("--password", help="sinon WEBAPP_OWNER_PASSWORD ou saisie masquée")
+    c = sub.add_parser("cert", help="crée un certificat client pour un membre de l'équipe plateforme")
+    c.add_argument("--db", default=os.environ.get("WEBAPP_DB", "data/app.db"))
+    c.add_argument("--email", required=True)
+    c.add_argument("--out", required=True, help="fichier .p12 à écrire")
+    c.add_argument("--name", default="Certificat (ligne de commande)")
+    c.add_argument("--days", type=int, default=365)
+    c.add_argument("--password", help="sinon WEBAPP_CERT_PASSWORD ou saisie masquée")
     s = sub.add_parser("serve", help="lance l'application web")
     s.add_argument("--db", default=os.environ.get("WEBAPP_DB", "data/app.db"))
     s.add_argument("--host", default=os.environ.get("WEBAPP_HOST", "127.0.0.1"))
@@ -76,7 +109,7 @@ def main(argv=None):
     s.add_argument("--every", type=int, default=30, help="secondes entre deux tours de vérification")
     s.add_argument("--no-scheduler", action="store_true", help="ne lance pas les vérifications automatiques")
     args = p.parse_args(argv)
-    {"init": init, "serve": serve}[args.command](args)
+    {"init": init, "cert": cert, "serve": serve}[args.command](args)
 
 
 if __name__ == "__main__":

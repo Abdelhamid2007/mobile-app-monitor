@@ -32,7 +32,7 @@ export const scoped = <T,>(path: string, method = "GET", body?: unknown) => api<
 export type Role = "owner" | "operator" | "admin" | "member";
 export const isStaff = (role?: Role) => role === "owner" || role === "operator";
 export const canEdit = (role?: Role) => role !== "member";
-export interface Me { id: number; email: string; name: string; role: Role; csrf: string; org: { id: number; name: string; slug: string; plan: string } | null }
+export interface Me { id: number; email: string; name: string; role: Role; csrf: string; password_login: boolean; passkeys: number; org: { id: number; name: string; slug: string; plan: string } | null }
 export interface Check { id: number; ts: number; ok: number; status: number | null; ms: number | null; error: string; ssl_days: number | null; steps?: Step[] | null }
 export interface Step { name: string; ms: number; ok: boolean; value?: string; shot?: string | null }
 export interface Incident { id: number; monitor: string; started: number; ended: number | null; cause: string; monitor_name?: string; monitor_id?: number }
@@ -50,7 +50,11 @@ export interface Journey { name?: string; url: string; device?: string; locale?:
 export interface Series { points: { ts: number; ok: boolean; failed: number; ms: number | null; n: number }[]; days: { day: number; uptime: number | null; checks: number }[]; stats: Stats }
 export interface Plan { label: string; monitors: number; journeys: number; min_interval: number; price_mad: number | null }
 export interface Settings { name: string; plan: string; slug: string; failures_before_alert: number; email_to: string[]; whatsapp_to: string[]; status_page_public: boolean; channels: { email: boolean; whatsapp: boolean } }
-export interface Member { id: number; email: string; name: string; role: Role; created: number; last_login: number | null }
+export interface Member { id: number; email: string; name: string; role: Role; created: number; last_login: number | null; passkeys?: number; password_login?: number; certs?: number }
+export interface Passkey { id: number; name: string; created: number; last_used: number | null; transports: string; alg: number }
+export interface ClientCert { id: number; user_id: number; email: string; fingerprint: string; serial: string; subject: string; name: string; not_after: number | null; created: number; revoked: number | null }
+export interface CertList { certs: ClientCert[]; required: boolean; header: string; presented: string | null; presented_known: boolean }
+export interface NewCert { id: number; fingerprint: string; certificate: string; not_after: number; p12?: string }
 export interface Device { name: string; kind: "phone" | "tablet" | "desktop"; os: string }
 export interface PlayResult { ok: boolean; ms: number | null; error: string; steps: Step[]; device?: string; viewport?: { width: number; height: number }; shots?: (string | null)[] }
 export type Severity = "blocker" | "major" | "minor" | "cosmetic";

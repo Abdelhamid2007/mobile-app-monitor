@@ -10,6 +10,7 @@ from monitor.store import Store
 
 from . import db as dbm
 from . import logic, ops
+from .rum import integrity
 
 
 class Scheduler:
@@ -20,7 +21,8 @@ class Scheduler:
         self.stop_event = threading.Event()
         self.lock = threading.Lock()
         self.state = {"started": None, "last_round": None, "last_duration_s": None, "rounds": 0,
-                      "checks_last_round": 0, "errors": 0, "last_error": "", "campaigns_launched": 0}
+                      "checks_last_round": 0, "errors": 0, "last_error": "", "campaigns_launched": 0,
+                      "last_integrity": None}
 
     def round(self, now=None):
         now = time.time() if now is None else now
@@ -52,6 +54,15 @@ class Scheduler:
                 errors += 1
                 with self.lock:
                     self.state["last_error"] = f"logique métier: {type(e).__name__}: {e}"[:300]
+            if now - (self.state["last_integrity"] or 0) >= integrity.EVERY:   # RUM Data Health, every 15 min
+                try:
+                    integrity.run_all(self.db, now)
+                    with self.lock:
+                        self.state["last_integrity"] = now
+                except Exception as e:
+                    errors += 1
+                    with self.lock:
+                        self.state["last_error"] = f"intégrité RUM: {type(e).__name__}: {e}"[:300]
         finally:
             store.close()
         with self.lock:

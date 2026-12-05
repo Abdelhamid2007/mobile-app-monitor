@@ -13,6 +13,7 @@ WORKDIR /app
 COPY monitor/ monitor/
 COPY webapp/ webapp/
 COPY logictests/ logictests/
+COPY sdk/ sdk/
 COPY personas.json ./
 RUN useradd --create-home --uid 10001 monitor && mkdir -p /data && chown monitor /data
 USER monitor

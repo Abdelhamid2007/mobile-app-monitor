@@ -22,6 +22,7 @@ from .server import App
 
 class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
     daemon_threads = True
+    request_queue_size = 128   # RUM batches arrive in bursts; the default backlog of 5 resets connections
 
 
 class QuietHandler(WSGIRequestHandler):
@@ -76,6 +77,7 @@ def serve(args):
         scheduler = Scheduler(dbm.DB(args.db), every=args.every)
         scheduler.start()
     app = App(args.db, scheduler=scheduler)
+    app.rum_health.start()   # flushes the Data Health counters every few seconds
     if not os.path.exists(os.path.join(os.path.dirname(__file__), "static", "index.html")):
         print("Attention : l'interface n'est pas compilée (cd web && npm ci && npm run build).", flush=True)
     with make_server(args.host, args.port, app, server_class=ThreadingWSGIServer, handler_class=QuietHandler) as httpd:
@@ -85,6 +87,8 @@ def serve(args):
             httpd.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            app.rum_health.stop()
 
 
 def main(argv=None):

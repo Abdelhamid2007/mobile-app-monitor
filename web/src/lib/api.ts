@@ -73,3 +73,12 @@ export interface OrgStats {
   monitors: { id: number; name: string; type: string; checks: number; failed: number; uptime: number | null; avg_ms: number | null; p95_ms: number | null; incidents: number; downtime_s: number }[];
   steps: { monitor_id: number; monitor: string; step: string; runs: number; failed: number; avg_ms: number | null; p95_ms: number | null }[];
 }
+
+// Real User Monitoring
+export type RumRange = "24h" | "7d";
+export interface RumProject { id: number; name: string; api_key: string; allowed_domains: string[]; rate_per_min: number; burst: number; created: number; sessions_24h?: number; events_24h?: number }
+export interface RumSession { session_id: string; started: number; last_seen: number; user_id: string | null; release: string | null; sdk_version: string | null; duration_ms: number; views?: number; errors?: number }
+export interface RumEvent { id: number; event_id: string; session_id: string; view_id: string | null; type: "view" | "action" | "resource" | "error"; ts: number; received: number; user_id: string | null; release: string | null; trace_id: string | null; sdk_version: string | null; url: string; data: Record<string, unknown> }
+export interface RumSummary { count: number; p50: number | null; p75: number | null; p95: number | null }
+export interface RumVitals { range: RumRange; views: number; sessions: number; vitals: Record<"lcp" | "fcp" | "cls" | "inp" | "ttfb" | "session_duration_ms", RumSummary> }
+export interface RumErrorGroup { message: string; count: number; sessions: number; last_seen: number; last: RumEvent }

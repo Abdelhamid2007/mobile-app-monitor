@@ -28,7 +28,10 @@ class IngestTest(RumCase):
 
         status, data = self.api(self.a, self.pa, "errors")
         self.assertEqual(status, 200, data)
-        self.assertEqual([e["event_id"] for e in data["errors"]], [events[3]["event_id"]])
+        self.assertEqual(len(data["errors"]), 1)
+        self.assertEqual(data["errors"][0]["message"], "TypeError: x is undefined")
+        self.assertEqual(data["errors"][0]["count"], 1)
+        self.assertEqual(data["errors"][0]["last"]["event_id"], events[3]["event_id"])
 
     def test_payload_is_stored_unchanged(self):
         ev = event("action", name="click #payer", target="button.cta")
@@ -37,7 +40,8 @@ class IngestTest(RumCase):
         stored = [e for e in data["events"] if e["event_id"] == ev["event_id"]]
         self.assertEqual(len(stored), 1)
         self.assertEqual(stored[0]["type"], "action")
-        self.assertEqual(stored[0]["timestamp"], ev["timestamp"])
+        self.assertAlmostEqual(stored[0]["ts"], ev["timestamp"] / 1000, places=3)
+        self.assertEqual(stored[0]["data"]["name"], "click #payer")
         self.assertEqual(stored[0]["data"]["target"], "button.cta")
 
     # One test per rule, through the endpoint ------------------------------------------------------
@@ -45,6 +49,8 @@ class IngestTest(RumCase):
         status, data = self.ingest(self.pa, [ev], origin=origin)
         self.assertEqual(status, 202, data)
         self.assertEqual(self.codes(data), {code: 1}, ev)
+        self.assertEqual(data["results"], [code])
+        self.assertEqual(data["accepted"], 0)
         _, rows = self.api(self.a, self.pa, "events", session_id=ev.get("session_id") or "none")
         self.assertEqual([e for e in rows.get("events", []) if e["event_id"] == ev.get("event_id")], [],
                          f"{code}: un événement rejeté ne doit pas être stocké")
@@ -105,7 +111,7 @@ class IngestTest(RumCase):
     # Transport ------------------------------------------------------------------------------------
     def test_unknown_key_is_refused(self):
         status, _ = self.ingest(self.pa, [event("action")], key="rum_nope")
-        self.assertIn(status, (401, 403, 404))
+        self.assertEqual(status, 401)
 
     def test_sendbeacon_text_plain(self):
         status, data = self.ingest(self.pa, [event("action")], content_type="text/plain;charset=UTF-8")

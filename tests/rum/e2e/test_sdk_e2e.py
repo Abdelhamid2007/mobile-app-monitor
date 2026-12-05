@@ -58,7 +58,7 @@ class SdkEndToEndTest(RumCase):
             html = f.read()
         Shop.page = (html.replace("__SDK__", f"{self.base}/rum/v1/rum.js")
                      .replace("__KEY__", self.project["api_key"])
-                     .replace("__ENDPOINT__", f"{self.base}/rum/v1/collect")).encode()
+                     .replace("__ENDPOINT__", self.base)).encode()
         Shop.seen = []
         self.pw = sync_playwright().start()
         self.addCleanup(self.pw.stop)
@@ -145,12 +145,13 @@ class SdkEndToEndTest(RumCase):
         self.page.wait_for_timeout(200)
         self.sdk_flush()
         evs = self.wait_for(lambda e: self.of(e, "error"), "L'erreur après la déconnexion")
-        before = [e for e in evs if e["type"] == "action"]
-        after = self.of(evs, "error")
-        self.assertTrue(before and after)
-        self.assertEqual({e.get("user_id") for e in before}, {"client-1"})
-        self.assertNotEqual(before[0]["session_id"], after[0]["session_id"])
-        self.assertIn(after[0].get("user_id"), (None, ""))
+        after = self.of(evs, "error")[0]
+        before = [e for e in evs if e["session_id"] != after["session_id"]]
+        new_session = [e for e in evs if e["session_id"] == after["session_id"]]
+        self.assertTrue(any(e["type"] == "action" for e in before), "le clic avant la déconnexion")
+        self.assertEqual({e.get("user_id") for e in before if e["type"] != "view"}, {"client-1"})
+        self.assertEqual({e.get("user_id") for e in new_session}, {None}, "user_id effacé tout de suite")
+        self.assertGreaterEqual(len(new_session), 2, "le clic et l'erreur après la déconnexion")
 
     def test_switch_user_rotates_session_at_once(self):
         self.page.goto(self.shop + "/")

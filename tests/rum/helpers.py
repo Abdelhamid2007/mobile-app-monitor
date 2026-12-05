@@ -140,6 +140,7 @@ class Client:
 
 class _ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
     daemon_threads = True
+    request_queue_size = 128     # socketserver's default backlog of 5 resets connections under parallel batches
 
 
 class _Quiet(WSGIRequestHandler):
@@ -167,11 +168,11 @@ class RumCase(unittest.TestCase):
     """A fresh app on a temporary DB, two tenants (A and B) each with one RUM project.
 
     self.a / self.b       logged-in admins of org A / org B
-    self.pa / self.pb     their projects (dicts with at least id and api_key)
+    self.pa / self.pb     their projects (dicts with id, api_key, allowed_domains...)
     self.ingest(project, events, origin=...) posts a batch to the public collect endpoint
     """
     COLLECT = "/rum/v1/collect"
-    PROJECTS = "/api/rum/projects"
+    PROJECTS = "/api/projects"
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="rum-test-")

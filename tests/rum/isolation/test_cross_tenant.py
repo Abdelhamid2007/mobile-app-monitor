@@ -1,5 +1,5 @@
 """Multi-tenant isolation: a session_id never crosses projects, and no API of project A answers project B's users."""
-from rum.helpers import ORIGIN_B, Client, RumCase, event, new_id, session_events
+from rum.helpers import ORIGIN_B, Client, RumCase, event, new_id, session_events, view_event
 
 
 class CrossTenantIngestTest(RumCase):
@@ -7,17 +7,21 @@ class CrossTenantIngestTest(RumCase):
         sid = new_id("s_")
         a_events = session_events(sid, user_id="alice-A")
         self.assertEqual(self.codes(self.ingest(self.pa, a_events)[1]), {"VALID": 4})
-        intruder = event("error", sid, a_events[0]["view_id"], user_id="mallory-B", message="injected")
-        self.assertEqual(self.codes(self.ingest(self.pb, [intruder], origin=ORIGIN_B)[1]), {"VALID": 1})
+        # Same session_id and view_id, B's key: B gets its own session, A's is untouched
+        intruder = [view_event(sid, a_events[0]["view_id"], user_id="mallory-B", url=ORIGIN_B + "/"),
+                    event("error", sid, a_events[0]["view_id"], user_id="mallory-B", message="injected")]
+        self.assertEqual(self.codes(self.ingest(self.pb, intruder, origin=ORIGIN_B)[1]), {"VALID": 2})
 
         _, a = self.api(self.a, self.pa, f"sessions/{sid}")
         self.assertEqual(sorted(e["event_id"] for e in a["events"]), sorted(e["event_id"] for e in a_events))
         self.assertEqual(a["session"]["user_id"], "alice-A")
         _, errs = self.api(self.a, self.pa, "errors")
-        self.assertNotIn("injected", [e.get("message") or e.get("data", {}).get("message") for e in errs["errors"]])
+        self.assertNotIn("injected", [g["message"] for g in errs["errors"]])
+        self.assertEqual(len(a["views"]), 1)
+        self.assertEqual(a["views"][0]["url"], a_events[0]["url"])
 
         _, b = self.api(self.b, self.pb, f"sessions/{sid}")
-        self.assertEqual([e["event_id"] for e in b["events"]], [intruder["event_id"]])
+        self.assertEqual(sorted(e["event_id"] for e in b["events"]), sorted(e["event_id"] for e in intruder))
         self.assertEqual(b["session"]["user_id"], "mallory-B")
 
     def test_a_key_from_b_origin_is_refused(self):
@@ -66,7 +70,7 @@ class IdorTest(RumCase):
     def test_b_cannot_change_a_project(self):
         p = f"{self.PROJECTS}/{self.pa['id']}"
         for method, path, body in (("PUT", p, {"name": "pwned", "allowed_domains": ["evil.com"]}),
-                                   ("DELETE", p, None), ("POST", f"{p}/rotate-key", {})):
+                                   ("DELETE", p, None), ("POST", f"{p}/key", {})):
             with self.subTest(method=method, path=path):
                 self.assertIn(self.b.call(method, path, body)[0], (403, 404))
         _, mine, _ = self.a.call("GET", p)
@@ -83,6 +87,12 @@ class IdorTest(RumCase):
         for path in self.paths():
             with self.subTest(path=path):
                 self.assertEqual(self.public.call("GET", path)[0], 401)
+
+    def test_a_rotated_key_stops_working_at_once(self):
+        _, p, _ = self.a.call("POST", f"{self.PROJECTS}/{self.pa['id']}/key", {})
+        self.assertNotEqual(p["api_key"], self.pa["api_key"])
+        self.assertEqual(self.ingest(self.pa, [event("action")])[0], 401)
+        self.assertEqual(self.ingest(self.pa, [event("action")], key=p["api_key"])[0], 202)
 
     def test_unknown_and_malformed_ids(self):
         for pid in ("999999", "0", "-1", "abc", "1%20OR%201=1"):

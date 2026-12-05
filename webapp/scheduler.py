@@ -1,0 +1,66 @@
+"""Runs the checks of every active client in the background, like `python3 -m monitor run`."""
+import contextlib
+import io
+import os
+import threading
+import time
+
+from monitor import cli as monitor_cli
+from monitor.store import Store
+
+from . import db as dbm
+
+
+class Scheduler:
+    def __init__(self, db, every=30, capture_dir=None):
+        self.db, self.every = db, every
+        self.capture_dir = capture_dir or os.path.join(os.path.dirname(os.path.abspath(db.path)), "captures")
+        self.stop_event = threading.Event()
+        self.lock = threading.Lock()
+        self.state = {"started": None, "last_round": None, "last_duration_s": None, "rounds": 0,
+                      "checks_last_round": 0, "errors": 0, "last_error": ""}
+
+    def round(self, now=None):
+        now = time.time() if now is None else now
+        started = time.monotonic()
+        store, done, errors = Store(self.db.path), 0, 0
+        try:
+            for org in self.db.all("SELECT id FROM orgs WHERE active=1"):
+                org = self.db.org(org["id"])
+                rows = self.db.monitors(org["id"], active_only=True)
+                if not rows:
+                    continue
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        done += len(monitor_cli.run_checks(dbm.org_config(self.db, org, rows), store, now=now,
+                                                           capture_dir=self.capture_dir))
+                except Exception as e:   # one client's problem never stops the others
+                    errors += 1
+                    with self.lock:
+                        self.state["last_error"] = f"{org['slug']}: {type(e).__name__}: {e}"[:300]
+        finally:
+            store.close()
+        with self.lock:
+            self.state.update(last_round=now, last_duration_s=round(time.monotonic() - started, 2),
+                              rounds=self.state["rounds"] + 1, checks_last_round=done,
+                              errors=self.state["errors"] + errors)
+        return done
+
+    def loop(self):
+        with self.lock:
+            self.state["started"] = time.time()
+        while not self.stop_event.is_set():
+            try:
+                self.round()
+            except Exception as e:
+                with self.lock:
+                    self.state["errors"] += 1
+                    self.state["last_error"] = f"{type(e).__name__}: {e}"[:300]
+            self.stop_event.wait(self.every)
+
+    def start(self):
+        threading.Thread(target=self.loop, name="scheduler", daemon=True).start()
+
+    def snapshot(self):
+        with self.lock:
+            return dict(self.state, every_s=self.every)

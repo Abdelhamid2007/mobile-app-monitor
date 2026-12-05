@@ -23,9 +23,22 @@ jobs:
       - name: Unit tests (accessibility check, persona matrix, personas, summary, encrypted results)
         run: python3 -m unittest discover -s tests -v
       - name: Every Python script compiles
-        run: python3 -m compileall -q scripts tests monitor
+        run: python3 -m compileall -q scripts tests monitor webapp
       - name: Shell scripts
         if: matrix.python == '3.13'
         run: |
           for f in $(git ls-files '*.sh'); do bash -n "$f"; done
           shellcheck -S warning $(git ls-files '*.sh')
+  web:
+    # The React interface type-checks, builds, and the committed webapp/static matches the sources
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: web }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - name: webapp/static is up to date (run npm run build and commit)
+        run: git diff --exit-code --stat -- ../webapp/static && test -z "$(git status --porcelain -- ../webapp/static)"

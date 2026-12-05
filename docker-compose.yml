@@ -1,7 +1,21 @@
-# docker compose up -d : the monitor checks every minute and writes the status page.
-# Put monitors.json in ./data, and the secrets (SMTP_*, WHATSAPP_*) in .env (never committed).
+# docker compose up -d : the web application (client space and owner dashboard) on port 8000.
+# Secrets (SMTP_*, WHATSAPP_*, GITHUB_TOKEN) go in .env, never committed. See docs/fr/application-web.md.
+# docker compose --profile fichier up -d : the monitor driven by data/monitors.json, with its status page on 8080.
 services:
+  app:
+    build:
+      context: .
+      args: { WITH_JOURNEYS: "0" }   # "1" to monitor website journeys
+    restart: unless-stopped
+    entrypoint: ["python3", "-m", "webapp"]
+    command: ["serve", "--db", "/data/app.db", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8000:8000"]
+    env_file:
+      - path: .env
+        required: false
+    volumes: ["./data:/data"]
   monitor:
+    profiles: ["fichier"]
     build:
       context: .
       args: { WITH_JOURNEYS: "0" }   # "1" to monitor website journeys (journeys/*.json)
@@ -11,6 +25,7 @@ services:
         required: false
     volumes: ["./data:/data"]
   status:
+    profiles: ["fichier"]
     image: nginx:alpine
     restart: unless-stopped
     ports: ["8080:80"]

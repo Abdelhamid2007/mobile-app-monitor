@@ -1,9 +1,11 @@
-mobile-agent-testers
+mobile-app-monitor
+Copyright (c) 2026 Abdelhamid (github.com/Abdelhamid2007)
+https://github.com/Abdelhamid2007/mobile-app-monitor
+
+Released under the MIT license (see LICENSE).
+
+This project is based on mobile-agent-testers:
 Copyright (c) 2026 Pierre Raffalli
 https://github.com/pierridotite/mobile-agent-testers
-
-Released under the MIT license (see LICENSE). If you copy or redistribute the
-code, keep the copyright notice and the license text.
-
-If you use it in a product, a paper or a talk, a link to the repository is
-appreciated. CITATION.cff gives the reference.
+Released under the MIT license. The original copyright notice and license text
+are kept in LICENSE, as the MIT license requires.

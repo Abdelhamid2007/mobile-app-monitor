@@ -27,6 +27,7 @@ import RumProjectOverview from "./pages/rum/ProjectOverview";
 import RumProjectSessions from "./pages/rum/ProjectSessions";
 import RumProjectSettings from "./pages/rum/ProjectSettings";
 import RumProjects from "./pages/rum/Projects";
+import RumDataHealth from "./pages/rum/DataHealth";
 import { currentOrg, isStaff } from "./lib/api";
 
 // The platform team works inside a client's space only after choosing one
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="/app/rum/:projectId" element={<Client owner={owner}><RumProjectLayout /></Client>}>
           <Route index element={<RumProjectOverview />} />
           <Route path="sessions" element={<RumProjectSessions />} />
+          <Route path="health" element={<RumDataHealth />} />
           <Route path="settings" element={<RumProjectSettings />} />
         </Route>
         <Route path="/app/incidents" element={<Client owner={owner}><Incidents /></Client>} />

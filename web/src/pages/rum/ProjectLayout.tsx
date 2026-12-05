@@ -9,6 +9,7 @@ import { scoped, type RumProject } from "../../lib/api";
 export const PROJECT_TABS: { to: string; label: string }[] = [
   { to: "", label: "Vue d'ensemble" },
   { to: "sessions", label: "Sessions" },
+  { to: "health", label: "Data Health" },
   { to: "settings", label: "Installation et réglages" },
 ];
 

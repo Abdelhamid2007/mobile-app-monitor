@@ -1,0 +1,12 @@
+{
+  "name": "Connexion et solde",
+  "url": "https://banque.example.ma/connexion",
+  "device": "Pixel 7",
+  "locale": "fr-MA",
+  "steps": [
+    {"name": "Saisir l'e-mail", "action": "fill", "label": "E-mail", "value": "${JOURNEY_EMAIL}"},
+    {"name": "Saisir le mot de passe", "action": "fill", "label": "Mot de passe", "value": "${JOURNEY_PASSWORD}"},
+    {"name": "Se connecter", "action": "click", "role": "button", "text": "Se connecter"},
+    {"name": "Voir le solde", "action": "expect", "text": "Solde disponible", "timeout_ms": 20000}
+  ]
+}

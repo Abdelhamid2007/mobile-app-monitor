@@ -1,4 +1,5 @@
 """History of the checks in SQLite: every result, the incidents, and availability over a period."""
+import json
 import sqlite3
 import time
 
@@ -35,6 +36,10 @@ class Store:
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        columns = {r[1] for r in self.db.execute("PRAGMA table_info(checks)")}
+        if "steps" not in columns:   # databases made before journeys
+            with self.db:
+                self.db.execute("ALTER TABLE checks ADD COLUMN steps TEXT")
 
     def close(self):
         self.db.close()
@@ -42,9 +47,11 @@ class Store:
     def add_check(self, monitor, result, ts=None):
         ts = time.time() if ts is None else ts
         with self.db:
-            self.db.execute("INSERT INTO checks (monitor, ts, ok, status, ms, error, ssl_days) VALUES (?,?,?,?,?,?,?)",
+            self.db.execute("INSERT INTO checks (monitor, ts, ok, status, ms, error, ssl_days, steps) "
+                            "VALUES (?,?,?,?,?,?,?,?)",
                             (monitor, ts, int(bool(result["ok"])), result.get("status"), result.get("ms"),
-                             result.get("error") or "", result.get("ssl_days")))
+                             result.get("error") or "", result.get("ssl_days"),
+                             json.dumps(result["steps"], ensure_ascii=False) if result.get("steps") else None))
         return ts
 
     def last_checks(self, monitor, n):

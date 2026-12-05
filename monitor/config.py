@@ -12,7 +12,10 @@
 Secrets (SMTP password, WhatsApp token) never go in this file: they come from the environment.
 """
 import json
+import os
 import re
+
+from . import journey as journeys
 
 DEFAULTS = {"interval_minutes": 5, "timeout_seconds": 15, "expect_status": [200, 399],
             "ssl_warn_days": 14, "keyword": "", "type": "http"}
@@ -26,10 +29,10 @@ class ConfigError(ValueError):
 
 def load(path):
     with open(path, encoding="utf-8") as f:
-        return parse(json.load(f))
+        return parse(json.load(f), os.path.dirname(os.path.abspath(path)))
 
 
-def parse(data):
+def parse(data, base="."):
     if not isinstance(data, dict) or not isinstance(data.get("monitors"), list):
         raise ConfigError("monitors.json needs a \"monitors\" list")
     monitors, seen = [], set()
@@ -41,7 +44,20 @@ def parse(data):
         if mid in seen:
             raise ConfigError(f"duplicate monitor id {mid!r}")
         seen.add(mid)
-        if m["type"] != "http":
+        if m["type"] == "journey":
+            if not m.get("journey"):
+                raise ConfigError(f"{mid}: a journey monitor needs \"journey\": the path of its JSON file")
+            path = m["journey"] if os.path.isabs(m["journey"]) else os.path.join(base, m["journey"])
+            try:
+                m["steps_file"] = path
+                m["journey_data"] = journeys.load(path)
+            except (OSError, ValueError) as e:
+                raise ConfigError(f"{mid}: journey {m['journey']}: {e}")
+            m.setdefault("url", m["journey_data"]["url"])
+            m.setdefault("name", m["journey_data"]["name"])
+            if "interval_minutes" not in raw:
+                m["interval_minutes"] = 15   # a browser run costs more than one request
+        elif m["type"] != "http":
             raise ConfigError(f"{mid}: unknown type {m['type']!r}")
         if not str(m.get("url", "")).startswith(("http://", "https://")):
             raise ConfigError(f"{mid}: url must start with http:// or https://")

@@ -2,7 +2,9 @@
 # Put monitors.json in ./data, and the secrets (SMTP_*, WHATSAPP_*) in .env (never committed).
 services:
   monitor:
-    build: .
+    build:
+      context: .
+      args: { WITH_JOURNEYS: "0" }   # "1" to monitor website journeys (journeys/*.json)
     restart: unless-stopped
     env_file:
       - path: .env

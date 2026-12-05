@@ -81,7 +81,8 @@ def evaluate(store, monitor, result, ts, threshold, tz="Africa/Casablanca"):
         alerts.append((f"ALERTE : {name} est en panne",
                        f"ALERTE : {name} ne répond pas correctement.\n"
                        f"Depuis : {local_time(started, tz)} ({threshold} vérifications échouées de suite)\n"
-                       f"Cause : {result.get('error') or 'inconnue'}\nAdresse : {url}"))
+                       f"Cause : {result.get('error') or 'inconnue'}\nAdresse : {url}"
+                       + (f"\nCapture : {result['screenshot']}" if result.get("screenshot") else "")))
     return alerts
 
 

@@ -1,4 +1,5 @@
 """One check of a website: HTTP status, response time, expected keyword, SSL certificate."""
+import os
 import socket
 import ssl
 import time
@@ -29,6 +30,20 @@ def ssl_days_left(host, port=443, timeout=10, context=None):
             cert = tls.getpeercert()
     expires = datetime.fromtimestamp(ssl.cert_time_to_seconds(cert["notAfter"]), timezone.utc)
     return (expires - datetime.now(timezone.utc)).total_seconds() / 86400
+
+
+def check(monitor, capture_dir=None):
+    """One check of any monitor type of monitors.json."""
+    if monitor.get("type") == "journey":
+        from . import journey
+        shot = None
+        if capture_dir:
+            os.makedirs(capture_dir, exist_ok=True)
+            shot = os.path.join(capture_dir, f"{monitor['id']}.png")
+        r = journey.run(monitor["journey_data"], screenshot=shot)
+        return {"ok": r["ok"], "status": None, "ms": r["ms"], "error": r["error"], "ssl_days": None,
+                "steps": r["steps"], "screenshot": r.get("screenshot")}
+    return check_http(monitor)
 
 
 def check_http(monitor, opener=None, ssl_context=None):

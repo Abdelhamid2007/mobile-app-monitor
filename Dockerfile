@@ -3,7 +3,11 @@
 FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-ENV TZ=Africa/Casablanca PYTHONUNBUFFERED=1
+ENV TZ=Africa/Casablanca PYTHONUNBUFFERED=1 PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
+# Website journeys need a browser: docker compose build --build-arg WITH_JOURNEYS=1 (about 500 MB more)
+ARG WITH_JOURNEYS=0
+RUN if [ "$WITH_JOURNEYS" = "1" ]; then pip install --no-cache-dir playwright==1.58.0 \
+    && python3 -m playwright install --with-deps chromium && chmod -R a+rX /opt/browsers; fi
 WORKDIR /app
 COPY monitor/ monitor/
 RUN useradd --create-home --uid 10001 monitor && mkdir -p /data && chown monitor /data

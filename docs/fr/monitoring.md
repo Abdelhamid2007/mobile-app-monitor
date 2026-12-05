@@ -125,3 +125,66 @@ python3 -m monitor report --month 2026-12 --client "Banque X" --sla 99.5
 durée des pannes, temps de réponse moyen et p95, puis la liste des incidents. Ouvre-le dans un
 navigateur et imprime-le en PDF (Ctrl+P, « Enregistrer au format PDF ») pour l'envoyer au client.
 Sans `--month`, c'est le mois précédent.
+
+## Parcours web rejoués sans IA
+
+Un parcours vérifie qu'un vrai chemin fonctionne de bout en bout (connexion, recherche, panier),
+et pas seulement que la page d'accueil répond. Il est rejoué dans un vrai navigateur Chromium,
+au format téléphone si tu veux, avec le temps de chaque étape. Aucun modèle d'IA n'est appelé :
+une vérification ne coûte rien.
+
+Un parcours est un fichier JSON (exemple : [journeys/exemple-connexion.json](../../journeys/exemple-connexion.json)) :
+
+```json
+{
+  "name": "Connexion et solde",
+  "url": "https://banque.example.ma/connexion",
+  "device": "Pixel 7",
+  "steps": [
+    {"name": "Saisir l'e-mail", "action": "fill", "label": "E-mail", "value": "${JOURNEY_EMAIL}"},
+    {"name": "Saisir le mot de passe", "action": "fill", "label": "Mot de passe", "value": "${JOURNEY_PASSWORD}"},
+    {"name": "Se connecter", "action": "click", "role": "button", "text": "Se connecter"},
+    {"name": "Voir le solde", "action": "expect", "text": "Solde disponible"}
+  ]
+}
+```
+
+| Action | Champs | Effet |
+| --- | --- | --- |
+| `goto` | `url` | Ouvre une adresse |
+| `click` | `text`, ou `role` + `text`, `label`, `selector` | Appuie sur un élément |
+| `fill` | `label`, `placeholder` ou `selector`, + `value` | Remplit un champ |
+| `select` | `label` ou `selector`, + `value` | Choisit dans une liste |
+| `press` | `key` (par exemple `Enter`) | Appuie sur une touche |
+| `expect` | `text` ou `selector`, `absent` optionnel | Vérifie qu'un texte est visible (ou a disparu) |
+| `wait` | `ms` | Attend |
+
+`${NOM}` est remplacé par la variable d'environnement `NOM` : les mots de passe ne vont jamais dans
+le fichier. Utilise toujours un **compte de test** du client.
+
+Pour écrire un parcours, décris-le en une phrase (« se connecter, ouvrir le solde, vérifier qu'il
+s'affiche ») et demande à Claude de l'écrire dans ce format. Puis essaie-le :
+
+```bash
+pip install playwright && python3 -m playwright install chromium   # une fois
+JOURNEY_EMAIL=test@client.ma JOURNEY_PASSWORD=... python3 -m monitor journey journeys/connexion.json
+```
+
+```text
+OK     812 ms  Ouvrir la page
+OK      95 ms  Saisir l'e-mail
+OK      61 ms  Saisir le mot de passe
+OK     420 ms  Se connecter
+OK     230 ms  Voir le solde
+Parcours réussi (1618 ms)
+```
+
+Puis ajoute-le à `monitors.json` (toutes les 15 minutes par défaut) :
+
+```json
+{"id": "connexion", "type": "journey", "journey": "journeys/connexion.json", "interval_minutes": 10}
+```
+
+En cas d'échec, l'alerte nomme l'étape qui a échoué et une capture de l'écran est enregistrée dans
+`captures/<id>.png`, à côté de la base. Avec Docker, construis l'image avec
+`WITH_JOURNEYS: "1"` dans `docker-compose.yml`.

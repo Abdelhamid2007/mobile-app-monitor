@@ -75,7 +75,7 @@ class RunLoop(unittest.TestCase):
             with open(path, "w") as f:
                 json.dump({"monitors": [{"id": "a", "url": "https://a.ma", "interval_minutes": 1}]}, f)
             store = Store(os.path.join(tmp, "m.db"))
-            args = argparse.Namespace(config=path, every=60, status_page=page, title="État")
+            args = argparse.Namespace(config=path, db=os.path.join(tmp, "m.db"), every=60, status_page=page, title="État")
             clock = iter(range(0, 10_000, 30))
             sleeps = []
             with mock.patch.object(cli, "run_checks") as run, mock.patch("sys.stdout", io.StringIO()):
@@ -92,7 +92,7 @@ class RunLoop(unittest.TestCase):
             with open(path, "w") as f:
                 json.dump({"monitors": []}, f)
             store = Store(os.path.join(tmp, "m.db"))
-            args = argparse.Namespace(config=path, every=60, status_page="", title="")
+            args = argparse.Namespace(config=path, db=os.path.join(tmp, "m.db"), every=60, status_page="", title="")
             with mock.patch.object(cli, "run_checks", side_effect=RuntimeError("boom")) as run, \
                     mock.patch("sys.stderr", io.StringIO()) as err:
                 cli.run_forever(args, config.load(path), store, sleep=lambda s: None, rounds=2)

@@ -7,6 +7,9 @@ import Account from "./pages/Account";
 import Dashboard from "./pages/Dashboard";
 import Incidents from "./pages/Incidents";
 import Login from "./pages/Login";
+import LogicRunReport from "./pages/logic/RunReport";
+import LogicSuite from "./pages/logic/Suite";
+import LogicSuites from "./pages/logic/Suites";
 import MonitorDetail from "./pages/MonitorDetail";
 import MonitorForm from "./pages/MonitorForm";
 import Reports from "./pages/Reports";
@@ -47,6 +50,9 @@ export default function App() {
         <Route path="/app/stats" element={<Client owner={owner}><Stats /></Client>} />
         {!owner && <Route path="/app/tests" element={<Runs />} />}
         {!owner && <Route path="/app/tests/:id" element={<RunDetail />} />}
+        <Route path="/app/logic" element={<Client owner={owner}><LogicSuites /></Client>} />
+        <Route path="/app/logic/runs/:id" element={<Client owner={owner}><LogicRunReport /></Client>} />
+        <Route path="/app/logic/:id" element={<Client owner={owner}><LogicSuite /></Client>} />
         <Route path="/app/reports" element={<Client owner={owner}><Reports /></Client>} />
         <Route path="/app/settings" element={<Client owner={owner}><SettingsPage /></Client>} />
         <Route path="/app/team" element={<Client owner={owner}><Team /></Client>} />

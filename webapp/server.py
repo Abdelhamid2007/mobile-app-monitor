@@ -16,7 +16,7 @@ from monitor import journey as journeys
 from monitor import report
 from monitor.store import Store
 
-from . import auth, ops, security
+from . import auth, logic, ops, security
 from .errors import HTTPError, number, text  # noqa: F401  (text and number are used by the handlers)
 from . import db as dbm
 
@@ -67,7 +67,7 @@ class Request:
         return self.environ.get("REMOTE_ADDR", "?")
 
 
-class App(ops.Ops, security.Security):
+class App(ops.Ops, security.Security, logic.Logic):
     def __init__(self, db_path, scheduler=None, env=None, secure_cookies=None):
         self.db = dbm.DB(db_path)
         self.db_path = db_path
@@ -112,6 +112,7 @@ class App(ops.Ops, security.Security):
         R("GET", r"/status/([a-z0-9-]+)", self.public_status, public=True, raw=True)
         self.ops_routes(R)
         self.security_routes(R)
+        self.logic_routes(R)
 
     # Plumbing
     def route(self, method, pattern, handler, public=False, admin=False, owner=False, raw=False, staff=False):

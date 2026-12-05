@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
-import { Activity, BarChart3, Bell, Building2, CalendarClock, Cpu, FileText, FlaskConical, LayoutDashboard, LineChart, LogOut, Menu, PlayCircle, ScrollText, ShieldCheck, Siren, Smartphone, UserCircle, UserCog, Users } from "lucide-react";
+import { Activity, BarChart3, Bell, Building2, CalendarClock, Cpu, FileText, FlaskConical, LayoutDashboard, LineChart, LogOut, Menu, PlayCircle, ScrollText, ShieldCheck, Siren, Smartphone, UserCircle, UserCog, Users, Workflow } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { api, currentOrg, isStaff, setCurrentOrg } from "../lib/api";
@@ -72,6 +72,7 @@ export default function Layout() {
             <Item to="/app/stats" icon={LineChart}>Statistiques</Item>
             <Item to="/app/incidents" icon={Siren}>Incidents</Item>
             {!owner && <Item to="/app/tests" icon={FlaskConical}>Tests IA</Item>}
+            <Item to="/app/logic" icon={Workflow}>Logique métier</Item>
             <Item to="/app/reports" icon={FileText}>Rapports</Item>
             <Item to="/app/settings" icon={Bell}>Alertes et page d'état</Item>
             <Item to="/app/team" icon={Users}>Équipe</Item>

@@ -16,7 +16,8 @@ from monitor import journey as journeys
 from monitor import report
 from monitor.store import Store
 
-from . import auth, github
+from . import auth, ops
+from .errors import HTTPError, number, text  # noqa: F401  (text and number are used by the handlers)
 from . import db as dbm
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -30,12 +31,6 @@ SECURITY_HEADERS = [
     ("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
                                 "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"),
 ]
-
-
-class HTTPError(Exception):
-    def __init__(self, status, message):
-        super().__init__(message)
-        self.status, self.message = status, message
 
 
 class Request:
@@ -72,24 +67,7 @@ class Request:
         return self.environ.get("REMOTE_ADDR", "?")
 
 
-def text(value, field, low=0, high=200):
-    value = str(value if value is not None else "").strip()
-    if not (low <= len(value) <= high):
-        raise HTTPError(400, f"« {field} » doit faire entre {low} et {high} caractères.")
-    return value
-
-
-def number(value, field, low, high):
-    try:
-        n = float(value)
-    except (TypeError, ValueError):
-        raise HTTPError(400, f"« {field} » doit être un nombre.")
-    if not (low <= n <= high):
-        raise HTTPError(400, f"« {field} » doit être entre {low:g} et {high:g}.")
-    return n
-
-
-class App:
+class App(ops.Ops):
     def __init__(self, db_path, scheduler=None, env=None, secure_cookies=None):
         self.db = dbm.DB(db_path)
         self.db_path = db_path
@@ -122,20 +100,21 @@ class App:
         R("POST", r"/api/team", self.add_member, admin=True)
         R("DELETE", r"/api/team/(\d+)", self.remove_member, admin=True)
         R("GET", r"/api/report", self.monthly_report)
-        R("GET", r"/api/admin/overview", self.admin_overview, owner=True)
+        R("GET", r"/api/admin/overview", self.admin_overview, staff=True)
         R("GET", r"/api/admin/orgs", self.admin_orgs, owner=True)
         R("POST", r"/api/admin/orgs", self.admin_create_org, owner=True)
         R("PUT", r"/api/admin/orgs/(\d+)", self.admin_update_org, owner=True)
         R("DELETE", r"/api/admin/orgs/(\d+)", self.admin_delete_org, owner=True)
         R("POST", r"/api/admin/users/(\d+)/password", self.admin_reset_password, owner=True)
-        R("GET", r"/api/admin/audit", self.admin_audit, owner=True)
-        R("GET", r"/api/admin/tests", self.admin_tests, owner=True)
-        R("POST", r"/api/admin/tests", self.admin_start_test, owner=True)
+        R("GET", r"/api/admin/audit", self.admin_audit, staff=True)
+        R("GET", r"/api/admin/tests", self.admin_tests, staff=True)
+        R("POST", r"/api/admin/tests", self.admin_start_test, staff=True)
         R("GET", r"/status/([a-z0-9-]+)", self.public_status, public=True, raw=True)
+        self.ops_routes(R)
 
     # Plumbing
-    def route(self, method, pattern, handler, public=False, admin=False, owner=False, raw=False):
-        self.routes.append((method, re.compile(pattern + "$"), handler, public, admin, owner, raw))
+    def route(self, method, pattern, handler, public=False, admin=False, owner=False, raw=False, staff=False):
+        self.routes.append((method, re.compile(pattern + "$"), handler, public, admin, owner, raw, staff))
 
     def store(self):
         s = getattr(self.local, "store", None)
@@ -166,7 +145,7 @@ class App:
         if not req.path.startswith(("/api/", "/status/")):
             return self.static(req)
         allowed = False
-        for method, pattern, handler, public, admin, owner, raw in self.routes:
+        for method, pattern, handler, public, admin, owner, raw, staff in self.routes:
             match = pattern.match(req.path)
             if not match:
                 continue
@@ -182,7 +161,9 @@ class App:
                     raise HTTPError(403, "Jeton de sécurité invalide : recharge la page.")
                 if owner and user["role"] != "owner":
                     raise HTTPError(403, "Réservé au propriétaire de la plateforme.")
-                if admin and user["role"] not in ("owner", "admin"):
+                if staff and user["role"] not in dbm.STAFF:
+                    raise HTTPError(403, "Réservé à l'équipe de la plateforme.")
+                if admin and user["role"] not in dbm.STAFF + ("admin",):
                     raise HTTPError(403, "Réservé aux administrateurs de ton entreprise.")
             result = handler(req, user, *match.groups()) if not public or user else handler(req, None, *match.groups())
             if raw:
@@ -208,8 +189,8 @@ class App:
         return 200, [("Content-Type", ctype), ("Cache-Control", cache)], body
 
     def scope(self, req, user):
-        """The client an action is about: their own, or the one the owner picked (?org=)."""
-        if user["role"] == "owner":
+        """The client an action is about: their own, or the one the platform team picked (?org=)."""
+        if user["role"] in dbm.STAFF:
             org_id = req.query.get("org")
             if not org_id or not org_id.isdigit():
                 raise HTTPError(400, "Choisis d'abord un client.")
@@ -304,7 +285,7 @@ class App:
         org = self.scope(req, user)
         return self.monitor_view(self.own_monitor(org, monitor_id), time.time(), detail=True)
 
-    def clean_monitor(self, body, org, current=None):
+    def clean_monitor(self, body, org, current=None, check_limits=True):
         plan = dbm.PLANS.get(org["plan"], dbm.PLANS["starter"])
         kind = body.get("type", current["type"] if current else "http")
         if kind not in ("http", "journey"):
@@ -339,6 +320,10 @@ class App:
             if not m["url"].startswith(("http://", "https://")):
                 raise HTTPError(400, "L'adresse doit commencer par http:// ou https://.")
         rows = [r for r in self.db.monitors(org["id"]) if not current or r["id"] != current["id"]]
+        if kind == "journey" and plan["journeys"] < 1:
+            raise HTTPError(409, f"Le plan {plan['label']} ne comprend pas de scénarios.")
+        if not check_limits:
+            return m
         if len(rows) + 1 > plan["monitors"]:
             raise HTTPError(409, f"Le plan {plan['label']} permet {plan['monitors']} moniteur(s). Passe à un plan supérieur.")
         if kind == "journey" and sum(1 for r in rows if r["type"] == "journey") + 1 > plan["journeys"]:
@@ -382,10 +367,23 @@ class App:
         org = self.scope(req, user)
         row = self.own_monitor(org, monitor_id)
         cfg = dbm.org_config(self.db, org, [row])
-        out = monitor_cli.run_checks(cfg, self.store(), force=True, capture_dir=self.capture_dir, env=self.env)
+        screens = {}
+        check = None
+        if row["type"] == "journey" and req.query.get("shots") == "1":
+            def keep_screens(m):   # the same check, keeping the screen after each step for the viewer
+                r = self.play_journey(m["journey_data"], screenshot=os.path.join(self.capture_dir, f"{m['id']}.png"))
+                screens.update(device=r.get("device"), viewport=r.get("viewport"),
+                               shots=[s.pop("shot", None) for s in r["steps"]])
+                return {"ok": r["ok"], "status": None, "ms": r["ms"], "error": r["error"], "ssl_days": None,
+                        "steps": r["steps"], "screenshot": r.get("screenshot")}
+            check = keep_screens
+            os.makedirs(self.capture_dir, exist_ok=True)
+        out = monitor_cli.run_checks(cfg, self.store(), force=True, capture_dir=self.capture_dir, env=self.env, check=check)
         self.db.audit(user["id"], org["id"], "monitor.run", str(row["id"]))
         result = out[0][1] if out else {}
         result.pop("screenshot", None)
+        if screens:
+            result.update(screens)
         return {"result": result, "monitor": self.monitor_view(row, time.time())}
 
     def series(self, req, user, monitor_id):
@@ -538,7 +536,7 @@ class App:
         size = sum(os.path.getsize(p) for p in (self.db_path, self.db_path + "-wal") if os.path.exists(p))
         return {"totals": {"clients": len(orgs), "active_clients": sum(1 for o in orgs if o["active"]),
                            "monitors": len(monitors), "journeys": sum(1 for m in monitors if m["type"] == "journey"),
-                           "users": self.db.one("SELECT COUNT(*) AS n FROM users WHERE role<>'owner'")["n"],
+                           "users": self.db.one("SELECT COUNT(*) AS n FROM users WHERE org_id IS NOT NULL")["n"],
                            "checks_24h": day[0], "failed_24h": day[1] or 0, "avg_ms_24h": round(day[2]) if day[2] else None,
                            "open_incidents": len(open_incidents), "mrr_mad": mrr},
                 "hourly": hourly, "clients": clients, "open_incidents": open_incidents,
@@ -621,54 +619,6 @@ class App:
         return {"events": self.db.all(
             "SELECT a.*, u.email, o.name AS org FROM audit a LEFT JOIN users u ON u.id=a.user_id "
             "LEFT JOIN orgs o ON o.id=a.org_id ORDER BY a.ts DESC LIMIT 200")}
-
-    def personas(self):
-        with open(os.path.join(ROOT, "personas.json"), encoding="utf-8") as f:
-            return json.load(f)
-
-    def admin_tests(self, req, user):
-        personas = [{"id": p["id"], "platform": p["platform"], "locale": p["locale"], "device": p["device"].get("name") or
-                     p["device"].get("simulator"), "goal": p["goal"]} for p in self.personas()]
-        local = self.db.all("SELECT t.*, o.name AS org FROM test_runs t LEFT JOIN orgs o ON o.id=t.org_id "
-                            "ORDER BY t.ts DESC LIMIT 50")
-        for t in local:
-            t["inputs"] = json.loads(t["inputs"])
-        try:
-            runs, error = github.runs(self.env), ""
-        except github.GitHubError as e:
-            runs, error = [], str(e)
-        return {"personas": personas, "launched": local, "runs": runs, "github_error": error,
-                "repo": github.settings(self.env)[1]}
-
-    def admin_start_test(self, req, user):
-        body = req.json()
-        known = {p["id"]: p["platform"] for p in self.personas()}
-        inputs = {}
-        for platform in ("android", "ios", "web"):
-            chosen = [str(x) for x in body.get(platform, [])]
-            wrong = [x for x in chosen if known.get(x) != platform]
-            if wrong:
-                raise HTTPError(400, f"Persona inconnu pour {platform} : {wrong[0]}")
-            inputs[f"{platform}_personas"] = ",".join(chosen) or "none"
-        if all(v == "none" for v in inputs.values()):
-            raise HTTPError(400, "Choisis au moins un persona.")
-        web_url = str(body.get("web_url", "")).strip()
-        if inputs["web_personas"] != "none" and not web_url.startswith(("http://", "https://")):
-            raise HTTPError(400, "Les personas web ont besoin d'une adresse https://.")
-        brief = body.get("brief", "AGENT_BRIEF.md")
-        if brief not in ("AGENT_BRIEF.md", "briefs/fr.md", "briefs/improve.md"):
-            raise HTTPError(400, "Brief inconnu.")
-        inputs.update(web_url=web_url, brief=brief, source_repo=str(body.get("source_repo", "")).strip(),
-                      app_id=str(body.get("app_id", "")).strip())
-        org_id = body.get("org_id")
-        try:
-            sent = github.dispatch(inputs, self.env)
-        except github.GitHubError as e:
-            raise HTTPError(502, str(e))
-        self.db.run("INSERT INTO test_runs (org_id, user_id, ts, inputs) VALUES (?,?,?,?)",
-                    (int(org_id) if str(org_id or "").isdigit() else None, user["id"], time.time(), json.dumps(sent)))
-        self.db.audit(user["id"], None, "test.start", json.dumps(sent)[:400])
-        return 201, {"ok": True, "inputs": sent}
 
 
 def application_from_env():

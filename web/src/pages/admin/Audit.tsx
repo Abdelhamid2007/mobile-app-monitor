@@ -12,7 +12,10 @@ const LABELS: Record<string, string> = {
   "monitor.create": "Service ajouté", "monitor.update": "Service modifié", "monitor.delete": "Service supprimé", "monitor.run": "Vérification manuelle",
   "settings.update": "Réglages modifiés", "team.add": "Membre ajouté", "team.remove": "Membre retiré",
   "org.create": "Client créé", "org.update": "Client modifié", "org.delete": "Client supprimé", "user.reset_password": "Mot de passe réinitialisé",
-  "test.start": "Tests IA lancés",
+  "test.start": "Tests IA lancés", "scenario.test": "Scénario essayé", "run.collect": "Résultats IA récupérés",
+  "run.cancel": "Campagne arrêtée", "run.rerun": "Campagne relancée", "run.assign": "Campagne partagée avec un client",
+  "schedule.create": "Campagne programmée", "schedule.update": "Programmation modifiée", "schedule.delete": "Programmation supprimée",
+  "staff.add": "Membre plateforme ajouté", "staff.remove": "Membre plateforme retiré",
 };
 
 export default function AdminAudit() {

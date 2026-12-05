@@ -25,7 +25,7 @@ export default function Login() {
           <h1 className="text-4xl font-semibold leading-tight">Vos sites et applications, surveillés depuis le Maroc.</h1>
           <ul className="mt-8 space-y-4 text-brand-100/80">
             <li className="flex gap-3"><Activity className="size-5 text-brand-400" />Disponibilité et temps de réponse, minute par minute</li>
-            <li className="flex gap-3"><LineChart className="size-5 text-brand-400" />Parcours clés rejoués : connexion, paiement, recharge</li>
+            <li className="flex gap-3"><LineChart className="size-5 text-brand-400" />Scénarios rejoués sur écrans mobiles, avec scripts JavaScript</li>
             <li className="flex gap-3"><BellRing className="size-5 text-brand-400" />Alertes par e-mail et WhatsApp, rapports mensuels</li>
           </ul>
         </div>

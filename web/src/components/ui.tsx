@@ -72,7 +72,7 @@ export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p}
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={clsx(control, p.className)} />;
 export const TextArea = (p: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={clsx(control, "font-mono", p.className)} />;
 
-export function Modal({ open, title, onClose, children, wide }: { open: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ open, title, onClose, children, wide, xl }: { open: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean; xl?: boolean }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     if (open) window.addEventListener("keydown", esc);
@@ -80,9 +80,9 @@ export function Modal({ open, title, onClose, children, wide }: { open: boolean;
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-900/40 p-4 pt-[10vh] backdrop-blur-sm" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-900/40 p-4 pt-[6vh] backdrop-blur-sm" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}
-        className={clsx("w-full rounded-2xl bg-white shadow-xl ring-1 ring-zinc-200", wide ? "max-w-2xl" : "max-w-md")}>
+        className={clsx("w-full rounded-2xl bg-white shadow-xl ring-1 ring-zinc-200", xl ? "max-w-5xl" : wide ? "max-w-2xl" : "max-w-md")}>
         <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
           <h2 className="font-semibold">{title}</h2>
           <button onClick={onClose} className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100" aria-label="Fermer"><X className="size-4" /></button>

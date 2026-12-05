@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
-import { Activity, BarChart3, Bell, Building2, FileText, FlaskConical, LayoutDashboard, LogOut, Menu, ScrollText, ShieldCheck, Siren, UserCircle, Users } from "lucide-react";
+import { Activity, BarChart3, Bell, Building2, CalendarClock, Cpu, FileText, FlaskConical, LayoutDashboard, LineChart, LogOut, Menu, PlayCircle, ScrollText, ShieldCheck, Siren, Smartphone, UserCircle, UserCog, Users } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { api, currentOrg, setCurrentOrg } from "../lib/api";
+import { api, currentOrg, isStaff, setCurrentOrg } from "../lib/api";
 import { useSession } from "../lib/session";
 
 interface OrgLite { id: number; name: string; plan: string; active: boolean }
@@ -22,7 +22,8 @@ export default function Layout() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const owner = me?.role === "owner";
+  const owner = isStaff(me?.role);
+  const isOwner = me?.role === "owner";
   const [org, setOrg] = useState(currentOrg());
   const orgs = useQuery({ queryKey: ["admin-orgs-lite"], enabled: owner,
     queryFn: async () => (await api<{ clients: OrgLite[] }>("/api/admin/overview")).clients });
@@ -41,14 +42,14 @@ export default function Layout() {
         <div className="flex items-center gap-2.5 px-2 pb-5">
           <img src="/logo.svg" alt="" className="size-8" />
           <div><div className="text-sm font-semibold text-white">mobile-app-monitor</div>
-            <div className="text-xs text-brand-100/60">{owner ? "Propriétaire" : me?.org?.name}</div></div>
+            <div className="text-xs text-brand-100/60">{isOwner ? "Propriétaire" : owner ? "Exploitant" : me?.org?.name}</div></div>
         </div>
         {owner && (
           <div className="mb-4 px-1">
             <label className="mb-1 block px-1 text-[11px] font-medium uppercase tracking-wide text-brand-100/50" htmlFor="org">Espace client</label>
             <select id="org" value={org} onChange={(e) => pick(e.target.value)}
               className="w-full rounded-lg border-0 bg-white/10 px-2.5 py-2 text-sm text-white ring-1 ring-white/10 focus:ring-brand-500">
-              <option value="" className="text-zinc-900">— Vue propriétaire —</option>
+              <option value="" className="text-zinc-900">— Vue plateforme —</option>
               {orgs.data?.map((o) => <option key={o.id} value={o.id} className="text-zinc-900">{o.name}{o.active ? "" : " (suspendu)"}</option>)}
             </select>
           </div>
@@ -57,14 +58,20 @@ export default function Layout() {
           {owner && <div className="space-y-1">
             <div className="px-3 text-[11px] font-medium uppercase tracking-wide text-brand-100/50">Plateforme</div>
             <Item to="/admin" icon={BarChart3} end>Vue d'ensemble</Item>
-            <Item to="/admin/clients" icon={Building2}>Clients</Item>
-            <Item to="/admin/tests" icon={FlaskConical}>Tests IA</Item>
+            <Item to="/admin/runners" icon={Cpu}>Runners</Item>
+            <Item to="/admin/tests" icon={PlayCircle}>Lancer des tests IA</Item>
+            <Item to="/admin/runs" icon={Smartphone}>Résultats des tests IA</Item>
+            <Item to="/admin/schedules" icon={CalendarClock}>Planning</Item>
+            {isOwner && <Item to="/admin/clients" icon={Building2}>Clients</Item>}
+            {isOwner && <Item to="/admin/staff" icon={UserCog}>Équipe plateforme</Item>}
             <Item to="/admin/audit" icon={ScrollText}>Journal</Item>
           </div>}
           {clientView && <div className="space-y-1">
             {owner && <div className="px-3 text-[11px] font-medium uppercase tracking-wide text-brand-100/50">Client</div>}
             <Item to="/app" icon={LayoutDashboard} end>Tableau de bord</Item>
+            <Item to="/app/stats" icon={LineChart}>Statistiques</Item>
             <Item to="/app/incidents" icon={Siren}>Incidents</Item>
+            {!owner && <Item to="/app/tests" icon={FlaskConical}>Tests IA</Item>}
             <Item to="/app/reports" icon={FileText}>Rapports</Item>
             <Item to="/app/settings" icon={Bell}>Alertes et page d'état</Item>
             <Item to="/app/team" icon={Users}>Équipe</Item>
@@ -84,8 +91,8 @@ export default function Layout() {
         </header>
         {owner && org && (
           <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-6 py-2 text-sm text-amber-900">
-            <ShieldCheck className="size-4" />Tu consultes l'espace de <strong>{orgs.data?.find((o) => String(o.id) === org)?.name}</strong> en tant que propriétaire.
-            <button className="ml-auto font-medium underline" onClick={() => pick("")}>Revenir à la vue propriétaire</button>
+            <ShieldCheck className="size-4" />Tu consultes l'espace de <strong>{orgs.data?.find((o) => String(o.id) === org)?.name}</strong> en tant que {isOwner ? "propriétaire" : "exploitant"}.
+            <button className="ml-auto font-medium underline" onClick={() => pick("")}>Revenir à la vue plateforme</button>
           </div>
         )}
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8"><Outlet /></main>

@@ -3,8 +3,9 @@ import { ArrowLeft, Camera, Pause, Pencil, Play, RefreshCw, Trash2 } from "lucid
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ResponseChart, StepsChart, UptimeBars } from "../components/charts";
+import { ScenarioPlayer } from "../components/phone";
 import { Button, Card, ErrorBox, Kpi, Modal, PageHeader, Segmented, Spinner, StatusBadge } from "../components/ui";
-import { scoped, type Check, type Monitor, type Series } from "../lib/api";
+import { scoped, type Monitor, type PlayResult, type Series } from "../lib/api";
 import { ago, dateTime, duration, ms, pct } from "../lib/format";
 import { useSession } from "../lib/session";
 
@@ -21,11 +22,14 @@ export default function MonitorDetail() {
   const m = useQuery({ queryKey: ["monitor", id], queryFn: () => scoped<Monitor>(`/api/monitors/${id}`), refetchInterval: 30_000 });
   const s = useQuery({ queryKey: ["series", Number(id), hours], queryFn: () => scoped<Series>(`/api/monitors/${id}/series?hours=${hours}`), refetchInterval: 60_000 });
   const refresh = () => { qc.invalidateQueries({ queryKey: ["monitor", id] }); qc.invalidateQueries({ queryKey: ["series"] }); qc.invalidateQueries({ queryKey: ["monitors"] }); };
-  const run = useMutation({ mutationFn: () => scoped<{ result: Check }>(`/api/monitors/${id}/run`, "POST"), onSuccess: refresh });
+  const [player, setPlayer] = useState<PlayResult | null>(null);
+  const run = useMutation({ mutationFn: () => scoped<{ result: PlayResult }>(`/api/monitors/${id}/run?shots=1`, "POST"),
+    onSuccess: (r) => { refresh(); if (r.result.shots) setPlayer(r.result); } });
   const pause = useMutation({ mutationFn: (paused: boolean) => scoped(`/api/monitors/${id}`, "PUT", { ...m.data, journey: m.data?.journey, paused }), onSuccess: refresh });
   const del = useMutation({ mutationFn: () => scoped(`/api/monitors/${id}`, "DELETE"), onSuccess: () => { qc.invalidateQueries(); navigate("/app"); } });
   const capture = useMutation({ mutationFn: () => scoped<{ png: string }>(`/api/monitors/${id}/capture`), onSuccess: (r) => setShot(r.png) });
 
+  const playerModal = <Modal open={!!player} xl title="Vérification écran par écran" onClose={() => setPlayer(null)}>{player && <ScenarioPlayer result={player} />}</Modal>;
   if (m.isLoading) return <Spinner />;
   if (m.error) return <ErrorBox error={m.error} />;
   const mon = m.data!;
@@ -34,9 +38,10 @@ export default function MonitorDetail() {
   const st = s.data?.stats;
   return (
     <>
+      {playerModal}
       <Link to="/app" className="mb-4 inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-800"><ArrowLeft className="size-4" />Tableau de bord</Link>
       <PageHeader title={<span className="flex items-center gap-3">{mon.name}<StatusBadge state={mon.state} /></span>}
-        subtitle={<>{mon.type === "journey" ? "Parcours" : "Site web"} · <a href={mon.url} target="_blank" rel="noreferrer" className="underline decoration-zinc-300 hover:text-zinc-800">{mon.url}</a> · toutes les {mon.interval_minutes} min · vérifié {ago(mon.last?.ts)}</>}
+        subtitle={<>{mon.type === "journey" ? `Scénario${mon.journey?.device ? ` sur ${mon.journey.device}` : ""}` : "Site web"} · <a href={mon.url} target="_blank" rel="noreferrer" className="underline decoration-zinc-300 hover:text-zinc-800">{mon.url}</a> · toutes les {mon.interval_minutes} min · vérifié {ago(mon.last?.ts)}</>}
         actions={<>
           <Button variant="secondary" onClick={() => run.mutate()} loading={run.isPending}><RefreshCw className="size-4" />Vérifier maintenant</Button>
           {canEdit && <>
@@ -48,7 +53,8 @@ export default function MonitorDetail() {
       <div className="space-y-3">
         <ErrorBox error={run.error || pause.error} />
         {run.data && <div role="status" className={`rounded-lg px-3 py-2 text-sm ring-1 ${run.data.result.ok ? "bg-green-50 text-[#006c10] ring-green-200" : "bg-red-50 text-red-800 ring-red-200"}`}>
-          {run.data.result.ok ? `Vérification réussie en ${ms(run.data.result.ms)}.` : `Échec : ${run.data.result.error}`}</div>}
+          {run.data.result.ok ? `Vérification réussie en ${ms(run.data.result.ms)}.` : `Échec : ${run.data.result.error}`}
+          {run.data.result.shots && <button className="ml-2 font-medium underline" onClick={() => setPlayer(run.data!.result)}>Voir écran par écran</button>}</div>}
         {mon.state === "down" && mon.incident && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-red-200">
           <strong>Panne en cours</strong> depuis {dateTime(mon.incident.started)} ({duration(Date.now() / 1000 - mon.incident.started)}) : {mon.incident.cause}</div>}
       </div>

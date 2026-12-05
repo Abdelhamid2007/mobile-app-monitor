@@ -1,0 +1,20 @@
+{
+  "monitors": [
+    {
+      "id": "site-vitrine",
+      "name": "Site vitrine",
+      "url": "https://example.com",
+      "interval_minutes": 5,
+      "timeout_seconds": 15,
+      "keyword": "Example Domain",
+      "expect_status": [200, 399],
+      "ssl_warn_days": 14
+    }
+  ],
+  "alerts": {
+    "failures_before_alert": 2,
+    "timezone": "Africa/Casablanca",
+    "email_to": ["ops@example.com"],
+    "whatsapp_to": []
+  }
+}

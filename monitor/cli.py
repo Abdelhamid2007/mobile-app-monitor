@@ -1,0 +1,81 @@
+"""Command line of the monitor: check (once), status."""
+import argparse
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from . import alerts, checks, config
+from .store import Store
+
+DAY = 86400
+
+
+def due(store, monitor, now):
+    last = store.last_ts(monitor["id"])
+    # 10 s of slack so that a scheduler started every N minutes never skips a beat
+    return last is None or now - last >= float(monitor["interval_minutes"]) * 60 - 10
+
+
+def run_checks(cfg, store, now=None, check=checks.check_http, env=None, force=False):
+    """Runs the checks that are due (all with force), in parallel; stores them and sends the alerts."""
+    now = time.time() if now is None else now
+    todo = [m for m in cfg["monitors"] if force or due(store, m, now)]
+    if not todo:
+        return []
+    with ThreadPoolExecutor(max_workers=min(8, len(todo))) as pool:
+        results = list(pool.map(check, todo))
+    settings = cfg["alerts"]
+    threshold = int(settings["failures_before_alert"])
+    tz = settings.get("timezone", "Africa/Casablanca")
+    out = []
+    for monitor, result in zip(todo, results):
+        ts = store.add_check(monitor["id"], result, now)
+        state = "OK " if result["ok"] else "KO "
+        detail = f"{result['ms']} ms" if result["ok"] else result["error"]
+        print(f"{state} {monitor['id']}: {detail}")
+        alerts.dispatch(alerts.evaluate(store, monitor, result, ts, threshold, tz), settings, env)
+        out.append((monitor["id"], result))
+    return out
+
+
+def fmt(value, unit=""):
+    return "-" if value is None else f"{value:g}{unit}" if isinstance(value, float) else f"{value}{unit}"
+
+
+def status(cfg, store, now=None, stream=sys.stdout):
+    now = time.time() if now is None else now
+    stream.write(f"{'Moniteur':<24} {'24 h':>9} {'7 j':>9} {'30 j':>9} {'moy. 24 h':>10} {'p95 24 h':>10}  État\n")
+    for m in cfg["monitors"]:
+        day, week, month = (store.stats(m["id"], now - d * DAY, now + 1) for d in (1, 7, 30))
+        last = store.last_checks(m["id"], 1)
+        if store.open_incident(m["id"]):
+            state = "EN PANNE"
+        elif not last:
+            state = "jamais vérifié"
+        else:
+            state = "OK" if last[0]["ok"] else "échec isolé (pas encore d'alerte)"
+        stream.write(f"{m['id']:<24} {fmt(day['uptime'], ' %'):>9} {fmt(week['uptime'], ' %'):>9} "
+                     f"{fmt(month['uptime'], ' %'):>9} {fmt(day['avg_ms'], ' ms'):>10} {fmt(day['p95_ms'], ' ms'):>10}  {state}\n")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="python3 -m monitor", description="Monitoring de sites web.")
+    parser.add_argument("command", choices=["check", "status"])
+    parser.add_argument("--config", default="monitors.json")
+    parser.add_argument("--db", default="monitor.db")
+    parser.add_argument("--force", action="store_true", help="check: every monitor, even when not due")
+    args = parser.parse_args(argv)
+    try:
+        cfg = config.load(args.config)
+    except (OSError, ValueError) as e:
+        print(f"Configuration invalide ({args.config}) : {e}", file=sys.stderr)
+        return 2
+    store = Store(args.db)
+    try:
+        if args.command == "check":
+            run_checks(cfg, store, force=args.force)
+        else:
+            status(cfg, store)
+    finally:
+        store.close()
+    return 0

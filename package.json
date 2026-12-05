@@ -1,0 +1,12 @@
+{
+  "name": "mobile-app-monitor",
+  "private": true,
+  "description": "Test scripts for the platform. The web interface has its own package.json in web/.",
+  "scripts": {
+    "test:unit": "python3 scripts/run_tests.py unit",
+    "test:integration": "python3 scripts/run_tests.py integration",
+    "test:isolation": "python3 scripts/run_tests.py isolation",
+    "test:e2e": "python3 scripts/run_tests.py e2e",
+    "test:rum": "python3 scripts/run_tests.py all"
+  }
+}

@@ -113,6 +113,10 @@ jobs:
           TEMPLATE_KEY=3852fd09efc2d4fca26e8154e0595b241b82b850ddcc78bbee2961b03fb3a551
           KEY=$(sha256sum results_public.pem | cut -d' ' -f1)
           [ "$KEY" != "$TEMPLATE_KEY" ] || [ "$GITHUB_REPOSITORY" = pierridotite/mobile-agent-testers ] || { echo "::error::results_public.pem is still the template's key: run ./setup.sh, which creates your key and commits it"; exit 1; }
+      - name: Warn when client inputs are public
+        if: ${{ !github.event.repository.private && (inputs.web_url != '' || inputs.source_repo != '' || inputs.bug_report != '') }}
+        run: |
+          echo "::warning::This repository is public: the inputs of this run (web_url, source_repo, bug_report) can be read by anyone in the Actions logs. Use a private repository for a client's app or site (PRIVACY.md)."
       - id: m
         env:
           A: ${{ inputs.android_personas }}

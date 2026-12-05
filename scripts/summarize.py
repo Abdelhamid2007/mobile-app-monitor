@@ -22,14 +22,14 @@ ORDER = {"blocker": 0, "major": 1, "minor": 2, "cosmetic": 3}
 RESULTS = ("yes", "unclear", "no")   # answers of briefs/reproduce.md, in table order
 GOALS = ("yes", "partly", "no")      # goal_reached of briefs/improve.md
 IMPACTS = ("high", "medium", "low")
-REPO = "https://github.com/pierridotite/mobile-agent-testers"
+REPO = "https://github.com/Abdelhamid2007/mobile-app-monitor"
 
 
 def credit(markdown=True):
     """The line that names the tool in what you may share. Empty with SUMMARY_CREDIT=0."""
     if os.environ.get("SUMMARY_CREDIT", "1").strip() == "0":
         return ""
-    return f"Tested with [mobile-agent-testers]({REPO})." if markdown else f"Tested with mobile-agent-testers: {REPO}"
+    return f"Tested with [mobile-app-monitor]({REPO})." if markdown else f"Tested with mobile-app-monitor: {REPO}"
 AREAS = ("onboarding", "navigation", "copy", "layout", "feedback", "trust", "performance",
          "feature", "accessibility", "translation")
 CLASSES = ["layout and text size", "feedback and errors", "accessibility", "translation",

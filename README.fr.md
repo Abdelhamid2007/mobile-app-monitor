@@ -38,6 +38,8 @@ abonnement Claude ou une clé API : entre 0,15 $ et 0,55 $ par téléphone envir
 
 ## Démarrage rapide
 
+Première fois ? Suis le [guide de démarrage](docs/fr/demarrage.md) : il remplace la clé de chiffrement du modèle par la tienne.
+
 ```bash
 gh repo fork Abdelhamid2007/mobile-app-monitor --clone --fork-name my-monitor
 cd my-monitor && ./setup.sh           # paire de clés + secrets + jeton Claude (Windows : .\setup.ps1)

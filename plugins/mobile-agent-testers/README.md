@@ -13,7 +13,7 @@ Multiplatform, Capacitor and .NET MAUI, or any app you can build yourself.
 Install:
 
 ```
-/plugin marketplace add pierridotite/mobile-agent-testers
+/plugin marketplace add Abdelhamid2007/mobile-app-monitor
 /plugin install mobile-agent-testers@mobile-agent-testers
 ```
 
@@ -26,6 +26,6 @@ there. The plugin itself only runs `gh`, `git` and the scripts of the template.
 It never reads your credentials: you type them into the setup script in your
 own terminal.
 
-Template and full docs: https://github.com/pierridotite/mobile-agent-testers
-Made by Pierre Raffalli: [GitHub](https://github.com/pierridotite) · [LinkedIn](https://www.linkedin.com/in/pierre-raffalli/)
+Template and full docs: https://github.com/Abdelhamid2007/mobile-app-monitor
+Maintained by [Abdelhamid](https://github.com/Abdelhamid2007). Based on [mobile-agent-testers](https://github.com/pierridotite/mobile-agent-testers) by Pierre Raffalli (MIT).
 License: MIT

@@ -38,6 +38,8 @@ Claude subscription or API key: about $0.15 to $0.55 per phone in [these runs](d
 
 ## Quick start
 
+First time? Follow the setup guide (in French): [docs/fr/demarrage.md](docs/fr/demarrage.md). It replaces the template's encryption key with yours.
+
 ```bash
 gh repo fork Abdelhamid2007/mobile-app-monitor --clone --fork-name my-monitor
 cd my-monitor && ./setup.sh           # key pair + secrets + Claude token (Windows: .\setup.ps1)

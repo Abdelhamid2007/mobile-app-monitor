@@ -10,7 +10,7 @@ one phone per persona (Android emulators on Linux runners, iOS Simulators on
 macOS runners), lets a Claude Code agent use the app like a new user, and
 returns encrypted reports with screenshots, merged into one SUMMARY.md.
 
-Template and full docs: https://github.com/pierridotite/mobile-agent-testers
+Template and full docs: https://github.com/Abdelhamid2007/mobile-app-monitor
 
 ## 1. Tell the user the rules before anything else
 
@@ -31,7 +31,7 @@ Template and full docs: https://github.com/pierridotite/mobile-agent-testers
 Ask where the testers should live, then:
 
 ```bash
-gh repo create <name> --public --template pierridotite/mobile-agent-testers --clone
+gh repo fork Abdelhamid2007/mobile-app-monitor --clone --fork-name <name>
 cd <name> && ./setup.sh
 ```
 

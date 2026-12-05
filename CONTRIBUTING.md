@@ -73,4 +73,4 @@ Show it. Post what you built on Reddit, X, LinkedIn or your blog, in your own wo
 
 ## Questions
 
-Open an issue, or a thread in [Discussions](https://github.com/pierridotite/mobile-agent-testers/discussions).
+Open an [issue](https://github.com/Abdelhamid2007/mobile-app-monitor/issues).

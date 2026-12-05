@@ -16,7 +16,7 @@ from monitor import journey as journeys
 from monitor import report
 from monitor.store import Store
 
-from . import auth, ops, security
+from . import auth, ops, rum, security
 from .errors import HTTPError, number, text  # noqa: F401  (text and number are used by the handlers)
 from . import db as dbm
 
@@ -67,7 +67,7 @@ class Request:
         return self.environ.get("REMOTE_ADDR", "?")
 
 
-class App(ops.Ops, security.Security):
+class App(ops.Ops, security.Security, rum.RumRoutes):
     def __init__(self, db_path, scheduler=None, env=None, secure_cookies=None):
         self.db = dbm.DB(db_path)
         self.db_path = db_path
@@ -112,6 +112,7 @@ class App(ops.Ops, security.Security):
         R("GET", r"/status/([a-z0-9-]+)", self.public_status, public=True, raw=True)
         self.ops_routes(R)
         self.security_routes(R)
+        self.rum_setup(R)
 
     # Plumbing
     def route(self, method, pattern, handler, public=False, admin=False, owner=False, raw=False, staff=False):
@@ -134,7 +135,7 @@ class App(ops.Ops, security.Security):
             print(f"webapp: {req.method} {req.path}: {type(e).__name__}: {e}", flush=True)
             status, headers, body = 500, [("Content-Type", "application/json; charset=utf-8")], \
                 json.dumps({"error": "Erreur interne du serveur."}, ensure_ascii=False).encode()
-        reasons = {200: "OK", 201: "Created", 204: "No Content", 400: "Bad Request", 401: "Unauthorized",
+        reasons = {200: "OK", 201: "Created", 202: "Accepted", 204: "No Content", 400: "Bad Request", 401: "Unauthorized",
                    403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 409: "Conflict",
                    413: "Payload Too Large", 429: "Too Many Requests", 500: "Internal Server Error",
                    502: "Bad Gateway"}
@@ -143,7 +144,7 @@ class App(ops.Ops, security.Security):
         return [body]
 
     def dispatch(self, req):
-        if not req.path.startswith(("/api/", "/status/")):
+        if not req.path.startswith(("/api/", "/status/", "/rum/")):
             return self.static(req)
         allowed = False
         for method, pattern, handler, public, admin, owner, raw, staff in self.routes:

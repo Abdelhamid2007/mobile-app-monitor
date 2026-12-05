@@ -22,6 +22,11 @@ import Runs from "./pages/ops/Runs";
 import Schedules from "./pages/ops/Schedules";
 import Staff from "./pages/ops/Staff";
 import Stats from "./pages/Stats";
+import RumProjectLayout from "./pages/rum/ProjectLayout";
+import RumProjectOverview from "./pages/rum/ProjectOverview";
+import RumProjectSessions from "./pages/rum/ProjectSessions";
+import RumProjectSettings from "./pages/rum/ProjectSettings";
+import RumProjects from "./pages/rum/Projects";
 import { currentOrg, isStaff } from "./lib/api";
 
 // The platform team works inside a client's space only after choosing one
@@ -43,6 +48,12 @@ export default function App() {
         <Route path="/app/monitors/new" element={<Client owner={owner}><MonitorForm /></Client>} />
         <Route path="/app/monitors/:id" element={<Client owner={owner}><MonitorDetail /></Client>} />
         <Route path="/app/monitors/:id/edit" element={<Client owner={owner}><MonitorForm /></Client>} />
+        <Route path="/app/rum" element={<Client owner={owner}><RumProjects /></Client>} />
+        <Route path="/app/rum/:projectId" element={<Client owner={owner}><RumProjectLayout /></Client>}>
+          <Route index element={<RumProjectOverview />} />
+          <Route path="sessions" element={<RumProjectSessions />} />
+          <Route path="settings" element={<RumProjectSettings />} />
+        </Route>
         <Route path="/app/incidents" element={<Client owner={owner}><Incidents /></Client>} />
         <Route path="/app/stats" element={<Client owner={owner}><Stats /></Client>} />
         {!owner && <Route path="/app/tests" element={<Runs />} />}

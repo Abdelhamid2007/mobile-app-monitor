@@ -22,6 +22,7 @@ from .server import App
 
 class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
     daemon_threads = True
+    request_queue_size = 128   # RUM batches arrive in bursts; the default backlog of 5 resets connections
 
 
 class QuietHandler(WSGIRequestHandler):

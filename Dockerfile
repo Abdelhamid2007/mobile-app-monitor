@@ -2,7 +2,7 @@
 #   docker compose up -d                      web application on port 8000 (docs/fr/application-web.md)
 #   docker compose --profile fichier up -d    monitor driven by monitors.json (docs/fr/monitoring.md)
 FROM python:3.12-slim
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates openssl \
     && rm -rf /var/lib/apt/lists/*
 ENV TZ=Africa/Casablanca PYTHONUNBUFFERED=1 PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
 # Website journeys need a browser: docker compose build --build-arg WITH_JOURNEYS=1 (about 500 MB more)

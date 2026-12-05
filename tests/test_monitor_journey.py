@@ -98,6 +98,26 @@ class FakePage:
         self.calls.append(("screenshot", path))
 
 
+class Script(unittest.TestCase):
+    def test_validation(self):
+        with self.assertRaises(journey.JourneyError):
+            journey.validate({"url": "https://a.ma", "steps": [{"action": "script", "code": "  "}]})
+        with self.assertRaises(journey.JourneyError):
+            journey.validate({"url": "https://a.ma", "steps": [{"action": "script", "code": "x" * 20001}]})
+
+    def test_source_keeps_the_code_and_the_limit(self):
+        src = journey.script_source("return 1;", 3000)
+        self.assertTrue(src.startswith("async () => {"))
+        self.assertIn("return 1;", src)
+        self.assertIn("3000", src)
+
+    def test_thrown_message_becomes_the_error(self):
+        page = FakePage()
+        page.evaluate = mock.Mock(side_effect=Exception("Error: AssertionFailed: panier vide\n    at eval"))
+        r = journey.play(page, {"url": "https://a.ma", "steps": [{"action": "script", "code": "x"}]})
+        self.assertEqual(r["error"], "échec à l'étape « étape 1 (script) » : panier vide")
+
+
 class Play(unittest.TestCase):
     J = journey.validate({"url": "https://a.ma", "steps": [
         {"name": "E-mail", "action": "fill", "label": "E-mail", "value": "${JOURNEY_EMAIL}"},
@@ -190,6 +210,27 @@ class RealBrowser(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_script_steps_check_the_dom_and_show_each_screen(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}/"
+        j = journey.validate({"url": url, "device": "iPhone 15", "steps": [
+            {"name": "Formulaire", "action": "script", "code": "assert($$('input').length === 2, 'deux champs'); return $$('input').length;"},
+            {"name": "Connexion", "action": "script", "code": "await fill('#email', 'a@b.ma'); await click('button'); await waitFor(() => text('h1').includes('Solde'));"},
+            {"name": "Montant", "action": "script", "code": "const n = parseInt(text('h1').replace(/\\D/g, ''), 10); assert(n > 5000, `solde trop bas : ${n}`);"}]})
+        try:
+            with mock.patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}):
+                r = journey.run(j, executable=browser(), shots=True)
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["steps"][1]["value"], "2")
+        self.assertTrue(r["steps"][2]["ok"])
+        self.assertIn("solde trop bas : 1200", r["error"])
+        self.assertTrue(all(s["shot"] for s in r["steps"]))
+        self.assertEqual((r["device"], r["viewport"]["width"]), ("iPhone 15", 393))
 
 
 if __name__ == "__main__":

@@ -18,8 +18,17 @@ A journey is a JSON file, written by hand or by an assistant from a sentence in 
 
 Actions: goto (url), click (text, role + text, label or selector), fill (label, placeholder or
 selector + value), press (key), select (label or selector + value), expect (text or selector,
-optional "absent": true), wait (ms). Each step may set "timeout_ms" (default 15000).
+optional "absent": true), wait (ms), script (code). Each step may set "timeout_ms" (default 15000).
 "${NAME}" in a value or url is read from the environment: passwords never go in the file.
+
+A script step runs JavaScript in the page, as an async function, with these helpers:
+  $(sel) / $$(sel)            first element / list of elements matching a CSS selector
+  text(sel)                   trimmed text of an element ("" when absent)
+  assert(condition, message)  fails the step with the message when the condition is false
+  waitFor(sel or fn, ms)      waits for an element, or for a function to return a truthy value
+  click(sel), fill(sel, v)    clicks an element / types a value (input and change events)
+  sleep(ms)
+The step fails when the script throws or returns false; any other value it returns is kept.
 
 Playwright is optional: pip install playwright && python3 -m playwright install chromium.
 """
@@ -28,7 +37,8 @@ import os
 import re
 import time
 
-ACTIONS = {"goto", "click", "fill", "press", "select", "expect", "wait"}
+ACTIONS = {"goto", "click", "fill", "press", "select", "expect", "wait", "script"}
+MAX_SCRIPT = 20000
 VAR = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
 DEFAULT_TIMEOUT_MS = 15000
 
@@ -61,6 +71,10 @@ def validate(journey):
             raise JourneyError(f"step {i}: {action} needs a value and a label, placeholder or selector")
         if action == "press" and not step.get("key"):
             raise JourneyError(f"step {i}: press needs a key")
+        if action == "script" and not (isinstance(step.get("code"), str) and step["code"].strip()):
+            raise JourneyError(f"step {i}: script needs JavaScript code")
+        if action == "script" and len(step["code"]) > MAX_SCRIPT:
+            raise JourneyError(f"step {i}: script longer than {MAX_SCRIPT} characters")
     journey.setdefault("name", journey["url"])
     return journey
 
@@ -76,9 +90,53 @@ def expand(value, env=None):
     return VAR.sub(sub, str(value))
 
 
+SCRIPT_HELPERS = r"""
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
+const text = (s) => { const e = document.querySelector(s); return e ? (e.innerText || e.textContent || "").trim() : ""; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class AssertionFailed extends Error {}
+const assert = (c, m) => { if (!c) throw new AssertionFailed(m || "assertion fausse"); };
+const waitFor = async (what, ms = __TIMEOUT__) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = typeof what === "function" ? await what() : document.querySelector(what);
+    if (v) return v;
+    if (Date.now() > end) throw new AssertionFailed("attente dépassée : " + (typeof what === "function" ? "condition" : what));
+    await sleep(100);
+  }
+};
+const click = async (s) => { const e = await waitFor(s); e.click(); return e; };
+const fill = async (s, v) => {
+  const e = await waitFor(s);
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), "value");
+  setter && setter.set ? setter.set.call(e, v) : (e.value = v);
+  e.dispatchEvent(new Event("input", { bubbles: true }));
+  e.dispatchEvent(new Event("change", { bubbles: true }));
+  return e;
+};
+"""
+
+
+def script_source(code, timeout_ms):
+    """The function Playwright evaluates: helpers, the user's code, a time limit. Sent as source
+    over the DevTools protocol, so the site's Content-Security-Policy does not block it."""
+    helpers = SCRIPT_HELPERS.replace("__TIMEOUT__", str(int(timeout_ms)))
+    return ("async () => {\n" + helpers +
+            "const __run = async () => {\n" + code + "\n};\n"
+            "const __limit = new Promise((_, no) => setTimeout(() => no(new Error(\"délai dépassé (" +
+            str(int(timeout_ms)) + " ms)\")), " + str(int(timeout_ms)) + "));\n"
+            "const __v = await Promise.race([__run(), __limit]);\n"
+            "if (__v === false) throw new Error(\"le script a renvoyé false\");\n"
+            "if (__v === undefined || __v === null || __v === true) return null;\n"
+            "try { return JSON.stringify(__v).slice(0, 500); } catch (e) { return String(__v).slice(0, 500); }\n}")
+
+
 def describe(step, i):
     if step.get("name"):
         return step["name"]
+    if step["action"] == "script":
+        return f"étape {i} (script)"
     target = step.get("text") or step.get("label") or step.get("placeholder") or step.get("selector") or step.get("url") or ""
     return f"étape {i} ({step['action']} {target})".strip()
 
@@ -112,27 +170,56 @@ def do_step(page, step, env=None):
         page.wait_for_timeout(float(step.get("ms", 1000)))
     elif action == "expect":
         locate(page, step).wait_for(state="hidden" if step.get("absent") else "visible", timeout=timeout)
+    elif action == "script":
+        return page.evaluate(script_source(step["code"], timeout))
 
 
-def play(page, journey, env=None, screenshot=None, clock=time.monotonic):
+def snap(page):
+    """A small JPEG of the screen, base64, for the step by step view (None when it fails)."""
+    import base64
+    try:
+        return base64.b64encode(page.screenshot(type="jpeg", quality=60, scale="css")).decode()
+    except Exception:
+        return None
+
+
+def script_error(e):
+    """The message a script threw, without Playwright's stack."""
+    msg = str(e).strip()
+    for prefix in ("Error: ", "AssertionFailed: "):
+        if prefix in msg:
+            msg = msg.split(prefix, 1)[1]
+    return msg.splitlines()[0][:300] if msg else type(e).__name__
+
+
+def play(page, journey, env=None, screenshot=None, clock=time.monotonic, shots=False):
     """Plays the journey on an open Playwright page. Returns {"ok", "ms", "error", "steps"},
-    with the time of each step; on a failure, a screenshot of the page when screenshot is a path."""
+    with the time of each step; on a failure, a screenshot of the page when screenshot is a path.
+    With shots, each step also carries "shot": the screen after it, as base64 JPEG."""
     result = {"ok": False, "ms": None, "error": "", "steps": []}
     start = clock()
     steps = [{"action": "goto", "url": journey["url"], "name": "Ouvrir la page"}] + list(journey["steps"])
     for i, step in enumerate(steps):
         name = describe(step, i)
-        t0 = clock()
+        t0, value = clock(), None
         try:
-            do_step(page, step, env)
+            value = do_step(page, step, env)
         except JourneyError as e:
             result["error"] = f"{name} : {e}"
         except Exception as e:   # Playwright raises its own TimeoutError and Error types
-            first = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
-            kind = "délai dépassé" if "Timeout" in type(e).__name__ else first[:200]
+            if step["action"] == "script":
+                kind = script_error(e)
+            else:
+                first = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
+                kind = "délai dépassé" if "Timeout" in type(e).__name__ else first[:200]
             result["error"] = f"échec à l'étape « {name} » : {kind}"
         ms = round((clock() - t0) * 1000)
-        result["steps"].append({"name": name, "ms": ms, "ok": not result["error"]})
+        entry = {"name": name, "ms": ms, "ok": not result["error"]}
+        if value is not None:
+            entry["value"] = value
+        if shots:
+            entry["shot"] = snap(page)
+        result["steps"].append(entry)
         if result["error"]:
             if screenshot:
                 try:
@@ -147,7 +234,7 @@ def play(page, journey, env=None, screenshot=None, clock=time.monotonic):
     return result
 
 
-def run(journey, env=None, screenshot=None, executable=None):
+def run(journey, env=None, screenshot=None, executable=None, shots=False):
     """Opens a fresh browser (phone size when journey["device"] names a Playwright device),
     plays the journey and closes everything. Never shares cookies between two runs."""
     try:
@@ -161,8 +248,11 @@ def run(journey, env=None, screenshot=None, executable=None):
         try:
             options = dict(p.devices[journey["device"]]) if journey.get("device") else {}
             options.pop("default_browser_type", None)
-            context = browser.new_context(locale=journey.get("locale", "fr-MA"), **options)
+            context = browser.new_context(locale=journey.get("locale", "fr-MA"), bypass_csp=True, **options)
             page = context.new_page()
-            return play(page, journey, env, screenshot)
+            result = play(page, journey, env, screenshot, shots=shots)
+            result["device"] = journey.get("device") or "Desktop Chrome"
+            result["viewport"] = options.get("viewport") or {"width": 1280, "height": 720}
+            return result
         finally:
             browser.close()

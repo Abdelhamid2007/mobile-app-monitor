@@ -9,16 +9,18 @@ from monitor import cli as monitor_cli
 from monitor.store import Store
 
 from . import db as dbm
+from . import ops
 
 
 class Scheduler:
-    def __init__(self, db, every=30, capture_dir=None):
+    def __init__(self, db, every=30, capture_dir=None, env=None):
         self.db, self.every = db, every
+        self.env = os.environ if env is None else env
         self.capture_dir = capture_dir or os.path.join(os.path.dirname(os.path.abspath(db.path)), "captures")
         self.stop_event = threading.Event()
         self.lock = threading.Lock()
         self.state = {"started": None, "last_round": None, "last_duration_s": None, "rounds": 0,
-                      "checks_last_round": 0, "errors": 0, "last_error": ""}
+                      "checks_last_round": 0, "errors": 0, "last_error": "", "campaigns_launched": 0}
 
     def round(self, now=None):
         now = time.time() if now is None else now
@@ -38,12 +40,19 @@ class Scheduler:
                     errors += 1
                     with self.lock:
                         self.state["last_error"] = f"{org['slug']}: {type(e).__name__}: {e}"[:300]
+            try:   # scheduled AI test campaigns
+                launched = ops.run_due_schedules(self.db, self.env, now)
+            except Exception as e:
+                launched, errors = 0, errors + 1
+                with self.lock:
+                    self.state["last_error"] = f"campagnes: {type(e).__name__}: {e}"[:300]
         finally:
             store.close()
         with self.lock:
             self.state.update(last_round=now, last_duration_s=round(time.monotonic() - started, 2),
                               rounds=self.state["rounds"] + 1, checks_last_round=done,
-                              errors=self.state["errors"] + errors)
+                              errors=self.state["errors"] + errors,
+                              campaigns_launched=self.state["campaigns_launched"] + launched)
         return done
 
     def loop(self):

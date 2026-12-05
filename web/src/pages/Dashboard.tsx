@@ -71,7 +71,7 @@ export default function Dashboard() {
             <div className="relative"><Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-zinc-400" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher un service"
                 className="rounded-lg border-0 bg-white py-2 pl-8 pr-3 text-sm ring-1 ring-zinc-200 focus:ring-2 focus:ring-brand-500 outline-none" /></div>
-            <Segmented value={filter} onChange={setFilter} options={[{ value: "all", label: "Tous" }, { value: "problems", label: "Problèmes" }, { value: "journey", label: "Parcours" }]} />
+            <Segmented value={filter} onChange={setFilter} options={[{ value: "all", label: "Tous" }, { value: "problems", label: "Problèmes" }, { value: "journey", label: "Scénarios" }]} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{list.map((m) => <MonitorCard key={m.id} m={m} />)}</div>
           {list.length === 0 && <p className="py-10 text-center text-sm text-zinc-500">Aucun service ne correspond.</p>}

@@ -6,7 +6,7 @@ import { scoped, type Member } from "../lib/api";
 import { ago } from "../lib/format";
 import { useSession } from "../lib/session";
 
-const ROLE = { owner: "Propriétaire", admin: "Administrateur", member: "Lecture" };
+const ROLE = { owner: "Propriétaire", operator: "Exploitant", admin: "Administrateur", member: "Lecture" };
 
 export default function Team() {
   const { me } = useSession();

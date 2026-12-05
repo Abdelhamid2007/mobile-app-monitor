@@ -67,9 +67,38 @@ CREATE TABLE IF NOT EXISTS test_runs (
   ts REAL NOT NULL,
   inputs TEXT NOT NULL,
   run_id INTEGER,
-  run_url TEXT
+  run_url TEXT,
+  schedule_id INTEGER
+);
+CREATE TABLE IF NOT EXISTS runs (
+  run_id INTEGER PRIMARY KEY,
+  org_id INTEGER REFERENCES orgs(id) ON DELETE SET NULL,
+  title TEXT NOT NULL DEFAULT '',
+  created REAL,
+  status TEXT,
+  conclusion TEXT,
+  url TEXT,
+  collected REAL,
+  results TEXT
+);
+CREATE TABLE IF NOT EXISTS schedules (
+  id INTEGER PRIMARY KEY,
+  org_id INTEGER REFERENCES orgs(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  inputs TEXT NOT NULL,
+  cadence TEXT NOT NULL,
+  hour INTEGER NOT NULL DEFAULT 6,
+  minute INTEGER NOT NULL DEFAULT 0,
+  weekday INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  next_run REAL,
+  last_run REAL,
+  last_error TEXT NOT NULL DEFAULT '',
+  created_by INTEGER,
+  created REAL NOT NULL
 );
 """
+MIGRATIONS = ["ALTER TABLE test_runs ADD COLUMN schedule_id INTEGER"]
 
 # Limits of each plan (SaaS plan, Subscription section): monitors, journeys, shortest interval
 PLANS = {
@@ -79,7 +108,10 @@ PLANS = {
     "business": {"label": "Business", "monitors": 100, "journeys": 15, "min_interval": 1, "price_mad": 7900},
     "enterprise": {"label": "Enterprise", "monitors": 10000, "journeys": 10000, "min_interval": 1, "price_mad": None},
 }
-ROLES = ("owner", "admin", "member")   # owner: the platform; admin and member: a client's team
+ROLES = ("owner", "operator", "admin", "member")
+# owner: the platform, everything; operator: runs the platform (runners, tests, schedules, every
+# client's space) but does not manage clients, plans or accounts; admin and member: a client's team.
+STAFF = ("owner", "operator")
 
 
 def slugify(name):
@@ -95,6 +127,11 @@ class DB:
         self.local = threading.local()
         with self.tx() as c:
             c.executescript(SCHEMA)
+            for sql in MIGRATIONS:   # databases created by an earlier version
+                try:
+                    c.execute(sql)
+                except sqlite3.OperationalError:
+                    pass
 
     def conn(self):
         c = getattr(self.local, "conn", None)

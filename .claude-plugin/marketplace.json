@@ -1,7 +1,7 @@
 {
   "name": "mobile-agent-testers",
   "description": "AI testers that use your mobile app on many iOS Simulators and Android emulators at once, on GitHub Actions",
-  "owner": { "name": "pierridotite" },
+  "owner": { "name": "Abdelhamid2007" },
   "plugins": [
     {
       "name": "mobile-agent-testers",

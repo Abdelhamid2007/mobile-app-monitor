@@ -76,7 +76,7 @@ def post(url, text, opener=urllib.request.urlopen):
         return False
     req = urllib.request.Request(url, data=json.dumps(payload(url, text)).encode("utf-8"),
                                  headers={"Content-Type": "application/json",
-                                          "User-Agent": "mobile-agent-testers"}, method="POST")
+                                          "User-Agent": "mobile-app-monitor"}, method="POST")
     try:
         with opener(req, timeout=20) as resp:
             status = getattr(resp, "status", 200)

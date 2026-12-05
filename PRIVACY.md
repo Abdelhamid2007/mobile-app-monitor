@@ -1,6 +1,6 @@
 # Privacy
 
-mobile-agent-testers collects no data. There is no server, no analytics and no
+mobile-app-monitor collects no data. There is no server, no analytics and no
 account.
 
 - The plugin is one skill: instructions that Claude Code follows on your
@@ -25,5 +25,14 @@ account.
   previews draft issues without network calls by default, and runs
   `gh issue create` only when you pass `--create --repo OWNER/REPO` and confirm.
 
+## Client data in a public repository
+
+The reports are encrypted, but the **inputs of a run are not**: on a public
+repository, anyone can read in the Actions logs the address of the site, the
+app id, the source repository and the text of a bug to reproduce. Before
+testing a client's app or site, use a private repository (GitHub counts each
+macOS minute ten times there) or your own server, and never put a password or
+a client's personal data in an input: use the secrets and test accounts.
+
 Questions: open an issue at
-https://github.com/pierridotite/mobile-agent-testers/issues
+https://github.com/Abdelhamid2007/mobile-app-monitor/issues

@@ -41,4 +41,4 @@ if python3 -c "" 2>/dev/null; then   # Windows without Python: the results are t
   # opt-in: a short version to your Slack or Discord webhook, from this machine only
   [ -n "${SUMMARY_WEBHOOK_URL:-}" ] && python3 "$(dirname "$0")/notify.py" "$OUT" || true
 fi
-echo "How did it go? Tell us what it found, or where it got in the way: https://github.com/pierridotite/mobile-agent-testers/issues/new?template=usage-feedback.yml"
+echo "How did it go? Tell us what it found, or where it got in the way: https://github.com/Abdelhamid2007/mobile-app-monitor/issues"

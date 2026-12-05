@@ -218,6 +218,12 @@ class RumCase(unittest.TestCase):
                                            headers={"Origin": origin}, content_type=content_type)
         return status, data
 
+    @staticmethod
+    def codes(data):
+        """{status_or_error_code: count} from a collect answer, VALID included (adapter for the answer shape)."""
+        counts = dict(data.get("counts") or {})
+        return {k: v for k, v in counts.items() if v}
+
     def flush(self):
         """Push buffered health counters and samples to the DB before reading Data Health."""
         buf = getattr(self.app, "rum_health", None)

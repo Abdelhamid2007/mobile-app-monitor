@@ -12,3 +12,7 @@ __pycache__/
 # Monitor: your own list of sites (may name clients) and the history
 /monitors.json
 *.db
+/data/
+.env
+rapport-*.html
+/status/

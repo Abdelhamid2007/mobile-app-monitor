@@ -1,0 +1,15 @@
+# docker compose up -d : the monitor checks every minute and writes the status page.
+# Put monitors.json in ./data, and the secrets (SMTP_*, WHATSAPP_*) in .env (never committed).
+services:
+  monitor:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    volumes: ["./data:/data"]
+  status:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports: ["8080:80"]
+    volumes: ["./data/status:/usr/share/nginx/html:ro"]

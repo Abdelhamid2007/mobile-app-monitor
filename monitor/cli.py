@@ -1,10 +1,12 @@
-"""Command line of the monitor: check (once), status."""
+"""Command line of the monitor: check (once), run (every minute), status, statuspage, report."""
 import argparse
+import os
+import signal
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import alerts, checks, config
+from . import alerts, checks, config, report
 from .store import Store
 
 DAY = 86400
@@ -38,6 +40,12 @@ def run_checks(cfg, store, now=None, check=checks.check_http, env=None, force=Fa
     return out
 
 
+def last_month(now=None):
+    t = time.gmtime(time.time() if now is None else now)
+    year, month = (t.tm_year, t.tm_mon - 1) if t.tm_mon > 1 else (t.tm_year - 1, 12)
+    return f"{year}-{month:02d}"
+
+
 def fmt(value, unit=""):
     return "-" if value is None else f"{value:g}{unit}" if isinstance(value, float) else f"{value}{unit}"
 
@@ -58,24 +66,78 @@ def status(cfg, store, now=None, stream=sys.stdout):
                      f"{fmt(month['uptime'], ' %'):>9} {fmt(day['avg_ms'], ' ms'):>10} {fmt(day['p95_ms'], ' ms'):>10}  {state}\n")
 
 
+def run_forever(args, cfg, store, sleep=time.sleep, clock=time.time, rounds=None):
+    """Checks what is due every `--every` seconds until SIGTERM or Ctrl+C. Re-reads monitors.json
+    each round, so a site added to the file is picked up without a restart."""
+    stop = {"now": False}
+
+    def halt(*_):
+        stop["now"] = True
+    if rounds is None:
+        signal.signal(signal.SIGTERM, halt)
+    done = 0
+    while not stop["now"] and (rounds is None or done < rounds):
+        started = clock()
+        try:
+            cfg = config.load(args.config)
+        except (OSError, ValueError) as e:
+            print(f"Configuration invalide, l'ancienne est gardée : {e}", file=sys.stderr)
+        try:
+            run_checks(cfg, store, now=started)
+            if args.status_page:
+                report.write(args.status_page, report.status_page(cfg, store, title=args.title))
+        except Exception as e:   # one bad round must never stop the monitoring
+            print(f"Erreur pendant la vérification : {type(e).__name__}: {e}", file=sys.stderr)
+        sys.stdout.flush()
+        done += 1
+        if rounds is None or done < rounds:
+            sleep(max(1.0, args.every - (clock() - started)))
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python3 -m monitor", description="Monitoring de sites web.")
-    parser.add_argument("command", choices=["check", "status"])
+    parser.add_argument("command", choices=["check", "run", "status", "statuspage", "report"])
     parser.add_argument("--config", default="monitors.json")
     parser.add_argument("--db", default="monitor.db")
     parser.add_argument("--force", action="store_true", help="check: every monitor, even when not due")
+    parser.add_argument("--every", type=float, default=60, help="run: seconds between two rounds")
+    parser.add_argument("--status-page", default=os.environ.get("STATUS_PAGE", ""),
+                        help="run, statuspage: HTML file of the public status page")
+    parser.add_argument("--title", default="État des services", help="title of the status page")
+    parser.add_argument("--month", help="report: YYYY-MM (default: last month)")
+    parser.add_argument("--client", default="", help="report: client name in the title")
+    parser.add_argument("--sla", type=float, default=99.5, help="report: availability target in %%")
+    parser.add_argument("--out", help="statuspage, report: output file")
     args = parser.parse_args(argv)
     try:
         cfg = config.load(args.config)
     except (OSError, ValueError) as e:
         print(f"Configuration invalide ({args.config}) : {e}", file=sys.stderr)
         return 2
+    if args.month:
+        try:
+            report.month_bounds(args.month)
+        except ValueError:
+            print("--month attend AAAA-MM, par exemple 2026-12", file=sys.stderr)
+            return 2
     store = Store(args.db)
     try:
         if args.command == "check":
             run_checks(cfg, store, force=args.force)
-        else:
+        elif args.command == "run":
+            return run_forever(args, cfg, store)
+        elif args.command == "status":
             status(cfg, store)
+        elif args.command == "statuspage":
+            out = args.out or args.status_page or "status/index.html"
+            report.write(out, report.status_page(cfg, store, title=args.title))
+            print(f"Page d'état : {out}")
+        else:
+            month = args.month or last_month()
+            out = args.out or f"rapport-{month}.html"
+            report.write(out, report.monthly_report(cfg, store, month, args.client, args.sla))
+            print(f"Rapport : {out} (imprime-le en PDF depuis le navigateur)")
     finally:
         store.close()
     return 0

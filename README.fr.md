@@ -54,6 +54,13 @@ gh workflow run agent-testers.yml -f source_repo=vous/app -f app_id=com.vous.app
   -f android_personas=anna,malik -f ios_personas=clara,jonas
 ```
 
+Testeurs marocains : `salma`, `youssef`, `fatima` (Android), `imane` (iOS), `karim`, `nadia` (web), en arabe du Maroc ou en français. Ajoute `-f brief=briefs/fr.md` pour des rapports en français :
+
+```bash
+gh workflow run agent-testers.yml -f source_repo=vous/app -f app_id=com.vous.app \
+  -f android_personas=salma,youssef,fatima -f ios_personas=imane -f brief=briefs/fr.md
+```
+
 Tous les paramètres (builds, briefs, rapports de bugs, modèles moins chers, arguments de build, vidéo)
 et les frameworks pris en charge : [docs/configuration.md](docs/configuration.md) (en anglais).
 

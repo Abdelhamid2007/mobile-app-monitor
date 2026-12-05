@@ -90,6 +90,33 @@
     "device": {"name": "Pixel 8, Android 15", "profile": "pixel_8", "android_api": 35, "font_scale": 1.0, "theme": "dark"}
   },
   {
+    "id": "salma",
+    "platform": "android",
+    "profile": "Shop owner in Casablanca, 41, reads Arabic only, prepaid phone on a weak 3G signal, impatient with long forms.",
+    "goal": "Top up her mobile credit or pay a bill (electricity, water, phone) in dirhams, without using French.",
+    "locale": "ar-MA",
+    "geo": [33.5731, -7.5898],
+    "device": {"name": "Small phone, Android 10, slow network", "profile": "Nexus 5X", "android_api": 29, "font_scale": 1.15, "theme": "light", "network": "flaky"}
+  },
+  {
+    "id": "youssef",
+    "platform": "android",
+    "profile": "Engineer in Rabat, 29, reads French, banks on his phone, skips every tutorial.",
+    "goal": "Open an account and make a transfer of 500 MAD to a Moroccan phone number (+212) as fast as possible.",
+    "locale": "fr-MA",
+    "geo": [34.0209, -6.8416],
+    "device": {"name": "Pixel 6, Android 13", "profile": "pixel_6", "android_api": 33, "font_scale": 1.0, "theme": "dark"}
+  },
+  {
+    "id": "fatima",
+    "platform": "android",
+    "profile": "Retired teacher in Fes, 66, reads Arabic, old phone with very large text, afraid of making a mistake with money.",
+    "goal": "Understand what the app is for and finish one task without help, reading every screen.",
+    "locale": "ar-MA",
+    "geo": [34.0331, -5.0003],
+    "device": {"name": "Small phone, Android 11, large text", "profile": "Nexus 5", "android_api": 30, "font_scale": 1.3, "theme": "light"}
+  },
+  {
     "id": "clara",
     "platform": "ios",
     "profile": "Designer, 34, notices every misaligned pixel, refuses location access.",
@@ -180,6 +207,15 @@
     "device": {"simulator": "iPhone 16e", "ios": 18, "text_size": "extra-large", "theme": "light"}
   },
   {
+    "id": "imane",
+    "platform": "ios",
+    "profile": "Marketing manager in Marrakech, 35, reads French, careful with payment apps.",
+    "goal": "Judge whether the app inspires enough trust to pay with a Moroccan bank card.",
+    "locale": "fr-MA",
+    "geo": [31.6295, -7.9811],
+    "device": {"simulator": "iPhone 16", "ios": 18, "text_size": "large", "theme": "light"}
+  },
+  {
     "id": "tom",
     "platform": "web",
     "profile": "Plumber, 46, checks websites on an old small iPhone between jobs, has little time.",
@@ -214,5 +250,23 @@
     "locale": "en-IN",
     "geo": [12.9716, 77.5946],
     "device": {"name": "Galaxy S24, Chrome (Chromium)", "emulate": "Galaxy S24", "theme": "light", "increase_contrast": true}
+  },
+  {
+    "id": "karim",
+    "platform": "web",
+    "profile": "Small business owner in Tangier, 45, reads French, compares offers on his phone between two clients.",
+    "goal": "Find the offer, the price in dirhams and a way to get in touch, then start an order.",
+    "locale": "fr-MA",
+    "geo": [35.7595, -5.834],
+    "device": {"name": "Galaxy S24, Chrome (Chromium)", "emulate": "Galaxy S24", "theme": "light"}
+  },
+  {
+    "id": "nadia",
+    "platform": "web",
+    "profile": "Student in Agadir, 22, reads Arabic, pays online with an e-wallet.",
+    "goal": "Pay online and check that every page, form and amount reads right to left.",
+    "locale": "ar-MA",
+    "geo": [30.4278, -9.5981],
+    "device": {"name": "iPhone SE, Safari (WebKit)", "emulate": "iPhone SE", "theme": "dark"}
   }
 ]

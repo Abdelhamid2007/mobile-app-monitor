@@ -54,6 +54,8 @@ gh workflow run agent-testers.yml -f source_repo=you/app -f app_id=com.you.app \
   -f android_personas=anna,malik -f ios_personas=clara,jonas
 ```
 
+Moroccan testers: `salma`, `youssef`, `fatima` (Android), `imane` (iOS), `karim`, `nadia` (web), in Moroccan Arabic or French. Add `-f brief=briefs/fr.md` for reports in French.
+
 Every input (builds, briefs, bug reports, cheaper models, build arguments, video) and the supported frameworks: [docs/configuration.md](docs/configuration.md).
 
 <details>

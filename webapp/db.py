@@ -6,6 +6,7 @@ import threading
 import time
 import unicodedata
 
+from .rum.health import SCHEMA as HEALTH_SCHEMA
 from .rum.schema import SCHEMA as RUM_SCHEMA
 
 SCHEMA = """
@@ -159,7 +160,7 @@ class DB:
         self.path = path
         self.local = threading.local()
         with self.tx() as c:
-            c.executescript(SCHEMA + RUM_SCHEMA)
+            c.executescript(SCHEMA + RUM_SCHEMA + HEALTH_SCHEMA)
             for sql in MIGRATIONS:   # databases created by an earlier version
                 try:
                     c.execute(sql)

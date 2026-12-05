@@ -46,8 +46,10 @@ class RateLimitTest(RumCase):
         self.flush()
         status, data = self.health(self.a, self.pa, "summary", range="24h")
         self.assertEqual(status, 200, data)
-        reasons = {r["error_code"]: r["count"] for r in data["drop_reasons"]}
+        reasons = {r["code"]: r["count"] for r in data["drop_reasons"]}
+        self.assertEqual(data["accepted"] + data["dropped"], self.BURST + 30)
         self.assertGreaterEqual(reasons.get("ERR_RATE_LIMIT", 0), 30 - 2)
+        self.assertEqual(set(reasons), {"ERR_RATE_LIMIT"})
         _, b = self.health(self.b, self.pb, "summary", range="24h")
         self.assertEqual(b["dropped"], 0)
 

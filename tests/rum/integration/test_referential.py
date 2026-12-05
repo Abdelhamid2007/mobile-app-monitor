@@ -1,8 +1,10 @@
 """Referential integrity: every child event (error, resource, action) points at a session and a view of its
 own project; children without a parent stay orphans (they never invent a session); trace_id links a resource
 to its session and view and can be looked up."""
+import time
 import uuid
 
+from webapp.rum import integrity
 from rum.helpers import ORIGIN_B, RumCase, event, new_id, session_events, view_event
 
 CHILD = ("action", "resource", "error")
@@ -71,6 +73,22 @@ class ReferentialTest(RumCase):
         self.ingest(self.pa, [v, later])
         _, data = self.api(self.a, self.pa, f"sessions/{sid}")
         self.assertEqual(data["session"]["duration_ms"], 90000)
+
+
+    def test_data_health_orphan_rate_matches_the_sql_definition(self):
+        good = [session_events() for _ in range(3)]                        # 9 linked children
+        lost = [event("error", new_id("s_"), new_id("v_")), event("action", new_id("s_"))]
+        stray = event("resource", good[0][0]["session_id"], new_id("v_"))  # 12 children, 3 orphans
+        self.ingest(self.pa, [e for s in good for e in s] + lost + [stray])
+        self.ingest(self.pb, [event("error", new_id("s_"))] * 1, origin=ORIGIN_B)   # B's orphan never counts for A
+        self.assertEqual(len(self.orphans(self.pa)), 3)
+        integrity.run_all(self.app.db, time.time() + 1)
+        _, data = self.health(self.a, self.pa, "summary", range="24h")
+        self.assertEqual(data["child_events"], 12)
+        self.assertEqual(data["orphan_events"], 3)
+        self.assertAlmostEqual(data["orphan_rate"], 25.0)
+        _, b = self.health(self.b, self.pb, "summary", range="24h")
+        self.assertAlmostEqual(b["orphan_rate"], 100.0)
 
 
 class TraceLinkTest(RumCase):

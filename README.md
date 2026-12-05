@@ -65,6 +65,10 @@ The demo app has [11 deliberate bugs](demo-app/BUGS.md). In [one run](docs/runs/
 
 </details>
 
+## Website monitoring
+
+`python3 -m monitor` checks websites every few minutes (HTTP status, response time, expected text, SSL expiry), keeps the history in SQLite with availability over 24 h, 7 days and 30 days, and alerts by e-mail and WhatsApp, in French. Standard library only: [docs/fr/monitoring.md](docs/fr/monitoring.md).
+
 ## The six uses
 
 Each persona explores your app like a new user and reports what gets in the way, with numbered screenshots. A run can also follow one feature end to end, reproduce a bug report, write an improvement report, compare two versions or test a website on phones. One use per run, set with the inputs above.

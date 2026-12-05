@@ -74,6 +74,10 @@ navigation Android, des données perdues après un redémarrage). Coût du modè
 
 </details>
 
+## Monitoring de sites web
+
+`python3 -m monitor` vérifie des sites toutes les quelques minutes (code HTTP, temps de réponse, texte attendu, expiration SSL), garde l'historique dans SQLite avec la disponibilité sur 24 h, 7 jours et 30 jours, et alerte par e-mail et WhatsApp, en français. Aucune dépendance : [docs/fr/monitoring.md](docs/fr/monitoring.md).
+
 ## Les six usages
 
 Chaque persona explore votre application comme un nouvel utilisateur et signale ce qui le bloque,

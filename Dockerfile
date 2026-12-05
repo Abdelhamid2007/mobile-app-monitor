@@ -1,5 +1,6 @@
-# The website monitor as a service: checks every minute, history in /data, status page in /data/status.
-#   docker compose up -d        (see docker-compose.yml and docs/fr/monitoring.md)
+# The web application (client space + owner dashboard) and the command-line monitor.
+#   docker compose up -d                      web application on port 8000 (docs/fr/application-web.md)
+#   docker compose --profile fichier up -d    monitor driven by monitors.json (docs/fr/monitoring.md)
 FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -10,6 +11,8 @@ RUN if [ "$WITH_JOURNEYS" = "1" ]; then pip install --no-cache-dir playwright==1
     && python3 -m playwright install --with-deps chromium && chmod -R a+rX /opt/browsers; fi
 WORKDIR /app
 COPY monitor/ monitor/
+COPY webapp/ webapp/
+COPY personas.json ./
 RUN useradd --create-home --uid 10001 monitor && mkdir -p /data && chown monitor /data
 USER monitor
 VOLUME ["/data"]

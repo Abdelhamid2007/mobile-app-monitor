@@ -88,12 +88,13 @@ n'arrête jamais la surveillance.
 python3 -m monitor run --status-page status/index.html
 ```
 
-Sur un serveur, le plus simple est Docker :
+Sur un serveur, le plus simple est Docker (pour gérer les sites depuis un navigateur, vois plutôt
+[l'application web](application-web.md)) :
 
 ```bash
 mkdir -p data && cp monitors.example.json data/monitors.json   # tes sites
 printf 'SMTP_HOST=...\nSMTP_USER=...\nSMTP_PASSWORD=...\n' > .env  # tes secrets, jamais commités
-docker compose up -d
+docker compose --profile fichier up -d
 ```
 
 Le conteneur `monitor` tourne en permanence (redémarrage automatique) et garde l'historique dans

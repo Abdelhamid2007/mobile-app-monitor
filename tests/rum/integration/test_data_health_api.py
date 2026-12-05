@@ -74,7 +74,7 @@ class DataHealthApi(DataHealthCase):
     def test_samples_newest_first_scrubbed_and_capped(self):
         for i in range(25):
             self.ingest(self.pa, [event("view", session=None, user_email=f"client{i}@gmail.com", phone="+212 661234567",
-                                        url=f"https://shop-a.ma/p/{i}?token=abc{i}")])
+                                        url=f"https://shop-a.ma/p/{i}?token=s3cretTok{i}")])
         status, data = self.health(self.a, self.pa, "samples")
         self.assertEqual(status, 200)
         samples = data["samples"]
@@ -85,7 +85,7 @@ class DataHealthApi(DataHealthCase):
             self.assertEqual((s["error_code"], s["sdk_version"]), ("ERR_SCHEMA", "1.0.0"))
             self.assertNotIn("@gmail.com", s["preview"])
             self.assertNotIn("661234567", s["preview"])
-            self.assertNotIn("abc", s["preview"])
+            self.assertNotIn("s3cretTok", s["preview"])
             self.assertLessEqual(len(s["preview"]), 512)
 
     def test_unreadable_batch_is_a_sample(self):

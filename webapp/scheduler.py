@@ -9,7 +9,7 @@ from monitor import cli as monitor_cli
 from monitor.store import Store
 
 from . import db as dbm
-from . import ops
+from . import logic, ops
 from .rum import integrity
 
 
@@ -48,6 +48,12 @@ class Scheduler:
                 launched, errors = 0, errors + 1
                 with self.lock:
                     self.state["last_error"] = f"campagnes: {type(e).__name__}: {e}"[:300]
+            try:   # business logic tests: continuous, weekly, before a peak
+                logic.run_due(self.db, self.env, now)
+            except Exception as e:
+                errors += 1
+                with self.lock:
+                    self.state["last_error"] = f"logique métier: {type(e).__name__}: {e}"[:300]
             if now - (self.state["last_integrity"] or 0) >= integrity.EVERY:   # RUM Data Health, every 15 min
                 try:
                     integrity.run_all(self.db, now)

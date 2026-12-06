@@ -23,7 +23,7 @@ jobs:
       - name: Unit tests (accessibility check, persona matrix, personas, summary, encrypted results)
         run: python3 -m unittest discover -s tests -v
       - name: Every Python script compiles
-        run: python3 -m compileall -q scripts tests monitor webapp
+        run: python3 -m compileall -q scripts tests monitor webapp logictests
       - name: Shell scripts
         if: matrix.python == '3.13'
         run: |

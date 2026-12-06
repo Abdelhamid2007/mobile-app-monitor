@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Boutique de test RUM</title>
+  <!-- __SDK__, __KEY__ and __ENDPOINT__ are filled in by test_sdk_e2e.py -->
+  <script src="__SDK__"></script>
+  <script>
+    MAMRum.init({ key: "__KEY__", endpoint: "__ENDPOINT__", release: "e2e-1.0", flushInterval: 500 });
+  </script>
+</head>
+<body>
+  <h1>Panier</h1>
+  <p>Un gros paragraphe pour que la page ait un LCP mesurable. Lorem ipsum dolor sit amet, consectetur adipiscing.</p>
+  <button id="buy" type="button">Payer</button>
+  <button id="boom" type="button">Bug</button>
+  <output id="result"></output>
+  <script>
+    document.getElementById("buy").addEventListener("click", async () => {
+      const r = await fetch("/api/ping?from=buy");
+      document.getElementById("result").textContent = (await r.json()).ok ? "payé" : "échec";
+    });
+    document.getElementById("boom").addEventListener("click", () => {
+      setTimeout(() => { throw new Error("Boom e2e: panier vide"); }, 0);
+    });
+  </script>
+</body>
+</html>

@@ -42,3 +42,17 @@ jobs:
       - run: npm run build
       - name: webapp/static is up to date (run npm run build and commit)
         run: git diff --exit-code --stat -- ../webapp/static && test -z "$(git status --porcelain -- ../webapp/static)"
+  rum-e2e:
+    # The RUM browser SDK in a real Chromium: page load, click, fetch, error and trace_id reach the query API
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Playwright and Chromium
+        run: |
+          python3 -m pip install -q playwright==1.58.0
+          python3 -m playwright install --with-deps chromium > /dev/null
+      - name: RUM e2e on throwaway storage
+        run: |
+          python3 scripts/run_tests.py e2e -v
